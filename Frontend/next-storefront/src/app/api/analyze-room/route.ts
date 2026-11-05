@@ -8,7 +8,7 @@ import crypto from "crypto";
 
 const execFileAsync = promisify(execFile);
 
-async function runLocalCliAnalysis(file: Blob, originalName: string) {
+async function runLocalCliAnalysis(buffer: Buffer, originalName: string) {
   // In production Docker container, Python is not present; only use CLI in development environments
   if (process.env.NODE_ENV === "production") {
     return null;
@@ -34,9 +34,12 @@ async function runLocalCliAnalysis(file: Blob, originalName: string) {
 
   const tmpId = crypto.randomUUID();
   const ext = path.extname(originalName) || ".jpg";
-  const tmpFilePath = path.join(os.tmpdir(), `room_upload_${tmpId}${ext}`);
+  const uploadDir = path.resolve(path.dirname(scriptPath), "generated_images");
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+  const tmpFilePath = path.join(uploadDir, `room_upload_${tmpId}${ext}`);
 
-  const buffer = Buffer.from(await file.arrayBuffer());
   await fs.promises.writeFile(tmpFilePath, buffer);
 
   try {
@@ -46,8 +49,18 @@ async function runLocalCliAnalysis(file: Blob, originalName: string) {
     });
 
     const lines = stdout.trim().split("\n");
-    const lastLine = lines[lines.length - 1];
-    return JSON.parse(lastLine);
+    let jsonLine = "";
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i].trim();
+      if (line.startsWith("{") && line.endsWith("}")) {
+        jsonLine = line;
+        break;
+      }
+    }
+    if (!jsonLine) {
+      jsonLine = lines[lines.length - 1];
+    }
+    return JSON.parse(jsonLine);
   } finally {
     try {
       await fs.promises.unlink(tmpFilePath);
@@ -75,13 +88,14 @@ export async function POST(req: NextRequest) {
     }
 
     const filename = file.name || "room.jpg";
+    const fileBuffer = Buffer.from(await file.arrayBuffer());
+    if (fileBuffer.length === 0) {
+      return NextResponse.json({ error: "Room image buffer is empty" }, { status: 400 });
+    }
     const inpaintExisting = formData.get("inpaint_existing_rug") === "true" ? "true" : "false";
     const candidateEndpoints = [
       process.env.VISUALIZER_API_URL ? `${process.env.VISUALIZER_API_URL.replace(/\/$/, "")}/api/analyze-room` : null,
-      "http://127.0.0.1:8002/api/analyze-room",
-      "http://localhost:8002/api/analyze-room",
       "http://127.0.0.1:8000/api/analyze-room",
-      "http://localhost:8000/api/analyze-room",
     ].filter(Boolean) as string[];
 
     let analysis: any = null;
@@ -90,13 +104,14 @@ export async function POST(req: NextRequest) {
     for (const endpoint of candidateEndpoints) {
       try {
         const upstreamForm = new FormData();
-        upstreamForm.append("room_image", file, filename);
+        const blob = new Blob([fileBuffer], { type: file.type || "image/jpeg" });
+        upstreamForm.append("room_image", blob, filename);
         upstreamForm.append("inpaint_existing_rug", inpaintExisting);
 
         const upstreamRes = await fetch(endpoint, {
           method: "POST",
           body: upstreamForm,
-          signal: AbortSignal.timeout(90000), // 90s timeout for deep AI vision models (OneFormer + SAM)
+          signal: AbortSignal.timeout(60000), // 60s timeout
         });
 
         if (upstreamRes.ok) {
@@ -104,14 +119,14 @@ export async function POST(req: NextRequest) {
           break;
         }
       } catch {
-        // Try next candidate endpoint
+        // Upstream port unavailable or network restricted; silently fallback to CLI
       }
     }
 
     // 2. Resilient fallback to local Python CLI runner if upstream was unreachable
     if (!analysis) {
       try {
-        analysis = await runLocalCliAnalysis(file, filename);
+        analysis = await runLocalCliAnalysis(fileBuffer, filename);
       } catch (cliErr: unknown) {
         console.error("Local visualizer CLI runner failed:", cliErr);
       }
@@ -134,6 +149,14 @@ export async function POST(req: NextRequest) {
       const maskFilename = parts[parts.length - 1];
       if (/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(maskFilename)) {
         analysis.occlusion_mask_url = `/api/visualizer-images/${maskFilename}`;
+      }
+    }
+
+    if (typeof analysis.floor_support_mask_url === "string") {
+      const parts = analysis.floor_support_mask_url.split("/");
+      const supportFilename = parts[parts.length - 1];
+      if (/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(supportFilename)) {
+        analysis.floor_support_mask_url = `/api/visualizer-images/${supportFilename}`;
       }
     }
 

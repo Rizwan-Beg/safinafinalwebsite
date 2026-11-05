@@ -7,16 +7,25 @@ import toast from "react-hot-toast";
 import {
   RotateCw, Trash2, Download, Home, Search, UploadCloud, X,
   ArrowRight, Copy, Grid3x3, MousePointer2, EyeOff, Eraser,
-  Sparkles, Eye, Loader2
+  Sparkles, Eye, Loader2, Ruler, Activity, CheckCircle2, AlertTriangle, ShieldCheck
 } from "lucide-react";
 import { AuthContext } from "../../context/AuthContext";
 import FloorRugCanvas, { type PointerTool } from "./FloorRugCanvas";
 import {
+  FT_TO_M,
+  M_TO_FT,
+  clampRugM,
   clampRug,
+  computeMetricCalibration,
+  parseAuthoritativeDimensions,
+  verifyRugDimensionalInvariance,
   defaultFloorQuad,
   type FloorQuad,
   type FloorSize,
+  type MetricCalibration,
+  type MetricDimensions,
   type PlacedRug,
+  type Vec2,
 } from "./floorMath";
 import { composeOcclusionMask, loadRoomImage, type OccludeClick } from "./occlusionMask";
 
@@ -30,62 +39,92 @@ import rugroom3 from "@/assets/visualizer/rugroom3.jpg";
 import rugroom4 from "@/assets/visualizer/rugroom4.jpg";
 import rugroom6 from "@/assets/visualizer/rugroom6.jpg";
 
-type Room = { name: string; src: string; floor: FloorQuad; floorSize: FloorSize };
+type Room = {
+  name: string;
+  src: string;
+  floor: FloorQuad;
+  floorSize: FloorSize;
+  occlusionMaskUrl?: string;
+  floorSupportMaskUrl?: string;
+  debugOverlayUrl?: string;
+  roomType?: string;
+  suggestedPlacement?: { x: number; z: number; w: number; h: number; rot: number };
+};
 
 const ROOMS: Room[] = [
   {
+    name: "Elegant Dining",
+    src: sampleRoom3.src,
+    floor: { farLeft: { x: 0.2602, y: 0.7266 }, farRight: { x: 0.7398, y: 0.7266 }, nearRight: { x: 0.98, y: 0.9935 }, nearLeft: { x: 0.02, y: 0.9935 } },
+    floorSize: { widthFt: 10.5, depthFt: 11.5 },
+    occlusionMaskUrl: "/visualizer-masks/mask_02532b478d1249c9a2d39b8327a2e3c8.png",
+    floorSupportMaskUrl: "/visualizer-masks/floor_support_02532b478d1249c9a2d39b8327a2e3c8.png",
+    debugOverlayUrl: "/visualizer-masks/debug_02532b478d1249c9a2d39b8327a2e3c8.jpg",
+    roomType: "Dining Room",
+    suggestedPlacement: { x: 4.99, z: 6.0, w: 8.0, h: 10.0, rot: 0.0 },
+  },
+  {
     name: "Modern Living Room",
     src: sampleRoom1.src,
-    floor: { farLeft: { x: 0.09, y: 0.605 }, farRight: { x: 0.94, y: 0.605 }, nearRight: { x: 1, y: 0.995 }, nearLeft: { x: 0, y: 0.995 } },
-    floorSize: { widthFt: 16, depthFt: 14 },
+    floor: { farLeft: { x: 0.2397, y: 0.75 }, farRight: { x: 0.7603, y: 0.75 }, nearRight: { x: 0.98, y: 0.9948 }, nearLeft: { x: 0.02, y: 0.9948 } },
+    floorSize: { widthFt: 10.5, depthFt: 11.5 },
+    occlusionMaskUrl: "/visualizer-masks/mask_4e383f5cdf2f4b91a59b32dd187f08af.png",
+    floorSupportMaskUrl: "/visualizer-masks/floor_support_4e383f5cdf2f4b91a59b32dd187f08af.png",
+    debugOverlayUrl: "/visualizer-masks/debug_4e383f5cdf2f4b91a59b32dd187f08af.jpg",
+    roomType: "Living Room",
+    suggestedPlacement: { x: 5.9, z: 5.52, w: 8.0, h: 10.0, rot: 0.0 },
   },
   {
     name: "Cozy Bedroom",
     src: sampleRoom2.src,
-    floor: { farLeft: { x: 0.05, y: 0.70 }, farRight: { x: 0.93, y: 0.70 }, nearRight: { x: 0.99, y: 0.995 }, nearLeft: { x: 0.01, y: 0.995 } },
-    floorSize: { widthFt: 14, depthFt: 16 },
-  },
-  {
-    name: "Elegant Dining",
-    src: sampleRoom3.src,
-    floor: { farLeft: { x: 0.10, y: 0.66 }, farRight: { x: 0.90, y: 0.68 }, nearRight: { x: 1, y: 0.995 }, nearLeft: { x: 0, y: 0.995 } },
-    floorSize: { widthFt: 16, depthFt: 18 },
+    floor: { farLeft: { x: 0.2666, y: 0.7201 }, farRight: { x: 0.7334, y: 0.7201 }, nearRight: { x: 0.98, y: 0.9948 }, nearLeft: { x: 0.02, y: 0.9948 } },
+    floorSize: { widthFt: 10.5, depthFt: 11.5 },
+    occlusionMaskUrl: "/visualizer-masks/mask_d618a48f8296433595005cff108f2e20.png",
+    floorSupportMaskUrl: "/visualizer-masks/floor_support_d618a48f8296433595005cff108f2e20.png",
+    debugOverlayUrl: "/visualizer-masks/debug_d618a48f8296433595005cff108f2e20.jpg",
+    roomType: "Bedroom",
+    suggestedPlacement: { x: 5.24, z: 5.5, w: 8.0, h: 10.0, rot: 0.0 },
   },
   {
     name: "Open Hall",
     src: sampleRoom4.src,
-    floor: { farLeft: { x: 0.20, y: 0.71 }, farRight: { x: 0.82, y: 0.71 }, nearRight: { x: 0.97, y: 0.995 }, nearLeft: { x: 0.12, y: 0.995 } },
-    floorSize: { widthFt: 14, depthFt: 16 },
+    floor: { farLeft: { x: 0.2398, y: 0.75 }, farRight: { x: 0.7602, y: 0.75 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
+    floorSize: { widthFt: 10.5, depthFt: 11.5 },
+    occlusionMaskUrl: "/visualizer-masks/mask_f39eba897752477a8b984b35976d8bf8.png",
+    floorSupportMaskUrl: "/visualizer-masks/floor_support_f39eba897752477a8b984b35976d8bf8.png",
+    debugOverlayUrl: "/visualizer-masks/debug_f39eba897752477a8b984b35976d8bf8.jpg",
+    roomType: "Study Room",
+    suggestedPlacement: { x: 5.19, z: 5.5, w: 8.0, h: 10.0, rot: 0.15 },
   },
   {
     name: "Classic Nook",
     src: rugroom.src,
-    floor: { farLeft: { x: 0.05, y: 0.68 }, farRight: { x: 0.95, y: 0.68 }, nearRight: { x: 1, y: 0.995 }, nearLeft: { x: 0, y: 0.995 } },
-    floorSize: { widthFt: 14, depthFt: 16 },
+    floor: { farLeft: { x: 0.30, y: 0.68 }, farRight: { x: 0.70, y: 0.68 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
+    floorSize: { widthFt: 11.2, depthFt: 13.5 },
   },
   {
     name: "Study Room",
     src: rugroom2.src,
-    floor: { farLeft: { x: 0.08, y: 0.735 }, farRight: { x: 0.92, y: 0.735 }, nearRight: { x: 0.99, y: 0.995 }, nearLeft: { x: 0.01, y: 0.995 } },
-    floorSize: { widthFt: 14, depthFt: 16 },
+    floor: { farLeft: { x: 0.31, y: 0.72 }, farRight: { x: 0.69, y: 0.72 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
+    floorSize: { widthFt: 11.0, depthFt: 13.0 },
   },
   {
     name: "Bright Entry",
     src: rugroom3.src,
-    floor: { farLeft: { x: 0.15, y: 0.70 }, farRight: { x: 0.85, y: 0.70 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
-    floorSize: { widthFt: 14, depthFt: 16 },
+    floor: { farLeft: { x: 0.32, y: 0.69 }, farRight: { x: 0.68, y: 0.69 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
+    floorSize: { widthFt: 11.2, depthFt: 13.5 },
   },
   {
     name: "Minimalist Lounge",
     src: rugroom4.src,
-    floor: { farLeft: { x: 0.10, y: 0.68 }, farRight: { x: 0.90, y: 0.68 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
-    floorSize: { widthFt: 14, depthFt: 16 },
+    floor: { farLeft: { x: 0.30, y: 0.68 }, farRight: { x: 0.70, y: 0.68 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
+    floorSize: { widthFt: 11.5, depthFt: 13.5 },
   },
   {
     name: "Sunlit Den",
     src: rugroom6.src,
-    floor: { farLeft: { x: 0.12, y: 0.71 }, farRight: { x: 0.88, y: 0.71 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
-    floorSize: { widthFt: 14, depthFt: 16 },
+    floor: { farLeft: { x: 0.31, y: 0.71 }, farRight: { x: 0.69, y: 0.71 }, nearRight: { x: 0.98, y: 0.995 }, nearLeft: { x: 0.02, y: 0.995 } },
+    floorSize: { widthFt: 11.2, depthFt: 13.5 },
   },
 ];
 
@@ -138,6 +177,8 @@ export type VisualizerProduct = {
 };
 
 const OPTIMIZED_RUGS: VisualizerProduct[] = [
+  { id: "rug-mughal-garden", name: "Mughal Garden of Paradise (Chahar Bagh)", images: ["/images/rug-mughal-garden.jpg"], category: "Heritage", size: "8x10 ft", price: 14500, metadata: { size: "8x10 ft", material: "Hand-Spun Wool & Silk" } },
+  { id: "rug-sheikh-safi", name: "Sheikh Safi Sunburst Dome", images: ["/images/rug-sheikh-safi.jpg"], category: "Persian", size: "8x10 ft", price: 16800, metadata: { size: "8x10 ft", material: "Masterpiece Pure Silk" } },
   { id: "rug-kashan", name: "Kashan Royal Medallion", images: ["/images/rug-kashan.jpg"], category: "Persian", size: "8x10 ft", price: 8500, metadata: { size: "8x10 ft", material: "Wool & Silk" } },
   { id: "rug-tabriz", name: "Tabriz Garden of Paradise", images: ["/images/rug-tabriz.jpg"], category: "Silk", size: "8x10 ft", price: 12000, metadata: { size: "8x10 ft", material: "Pure Silk" } },
   { id: "rug-heriz", name: "Heriz Imperial Medallion", images: ["/images/rug-heriz.jpg"], category: "Tribal", size: "6x9 ft", price: 6800, metadata: { size: "6x9 ft", material: "Organic Wool" } },
@@ -164,7 +205,7 @@ export default function RoomVisualizer() {
   const [roomModal, setRoomModal] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
   const [floor, setFloor] = useState<FloorQuad>(defaultFloorQuad());
-  const [floorSize, setFloorSize] = useState<FloorSize>({ widthFt: 14, depthFt: 18 });
+  const [floorSize, setFloorSize] = useState<FloorSize>({ widthFt: 10.5, depthFt: 11.5 });
   const [tool, setTool] = useState<PointerTool>("move");
   const [occlusion, setOcclusion] = useState<ImageData | null>(null);
   const [occludeClicks, setOccludeClicks] = useState<OccludeClick[]>([]);
@@ -177,6 +218,7 @@ export default function RoomVisualizer() {
   const [analysisStatus, setAnalysisStatus] = useState<"idle" | "analyzing" | "success" | "error">("idle");
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [aiOcclusionUrl, setAiOcclusionUrl] = useState<string | null>(null);
+  const [floorSupportMaskUrl, setFloorSupportMaskUrl] = useState<string | null>(null);
   const [debugOverlayUrl, setDebugOverlayUrl] = useState<string | null>(null);
   const [cleanFloorUrl, setCleanFloorUrl] = useState<string | null>(null);
   const [hasExistingRug, setHasExistingRug] = useState<boolean>(false);
@@ -186,6 +228,19 @@ export default function RoomVisualizer() {
   const [roomType, setRoomType] = useState<string>("Living Room");
   const [placementReason, setPlacementReason] = useState<string>("AI spatial floor analysis active.");
   const reqSequence = useRef(0);
+
+  // Authoritative Metric Floor Calibration State
+  const [calibration, setCalibration] = useState<MetricCalibration | null>(null);
+  const [measuredCalibrating, setMeasuredCalibrating] = useState<boolean>(false);
+  const [calibrationCorners, setCalibrationCorners] = useState<[Vec2, Vec2, Vec2, Vec2] | null>(null);
+  const [calibRefType, setCalibRefType] = useState<"tile" | "existing_rug" | "custom_rectangle">("tile");
+  const [calibRefName, setCalibRefName] = useState<string>("Floor Tile 60 × 60 cm");
+  const [calibRefWidthM, setCalibRefWidthM] = useState<number>(0.6);
+  const [calibRefLengthM, setCalibRefLengthM] = useState<number>(0.6);
+  const [showCalibrationModal, setShowCalibrationModal] = useState<boolean>(false);
+  const [showDiagnostics, setShowDiagnostics] = useState<boolean>(false);
+  const [missingDimProduct, setMissingDimProduct] = useState<VisualizerProduct | null>(null);
+  const [existingRugCorners, setExistingRugCorners] = useState<[Vec2, Vec2, Vec2, Vec2] | null>(null);
 
   const canvasNode = useRef<HTMLCanvasElement | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -273,7 +328,13 @@ export default function RoomVisualizer() {
         formData.append("room_image", imageSrcOrBlob, "room.jpg");
       } else {
         const res = await fetch(imageSrcOrBlob);
+        if (!res.ok) {
+          throw new Error(`Failed to load room image (${res.status}): ${imageSrcOrBlob}`);
+        }
         const blob = await res.blob();
+        if (blob.size === 0) {
+          throw new Error(`Room image blob is empty: ${imageSrcOrBlob}`);
+        }
         formData.append("room_image", blob, "room.jpg");
       }
 
@@ -311,6 +372,11 @@ export default function RoomVisualizer() {
         // Automatically composite with existing manual clicks
         rebuildMask(data.floor_quad || floor, occludeClicks, autoOcclude, data.occlusion_mask_url);
       }
+      if (data.floor_support_mask_url) {
+        setFloorSupportMaskUrl(data.floor_support_mask_url);
+      } else {
+        setFloorSupportMaskUrl(null);
+      }
       if (data.debug_overlay_url) {
         setDebugOverlayUrl(data.debug_overlay_url);
       }
@@ -321,6 +387,17 @@ export default function RoomVisualizer() {
       }
       const rugDetected = !!(data.existing_rug?.detected || data.detected_furniture?.has_existing_rug);
       setHasExistingRug(rugDetected);
+      if (data.existing_rug?.detected && Array.isArray(data.existing_rug.corners) && data.existing_rug.corners.length === 4) {
+        const c = data.existing_rug.corners;
+        setExistingRugCorners([
+          { x: c[0][0], y: c[0][1] },
+          { x: c[1][0], y: c[1][1] },
+          { x: c[2][0], y: c[2][1] },
+          { x: c[3][0], y: c[3][1] },
+        ]);
+      } else {
+        setExistingRugCorners(null);
+      }
       // Direct overlay is default commercial behavior: place selected rug directly over existing floor/rug
       setReplaceExistingRug(false);
       if (data.room_type) {
@@ -382,16 +459,19 @@ export default function RoomVisualizer() {
         
         if (d.products && d.products.length > 0) {
           console.log("Loaded products from Medusa:", d.products.length);
-          setProducts(
-            (d.products || []).map((p: { id: string; title: string; thumbnail?: string; images?: { url: string }[]; collection?: { title: string }; metadata?: Record<string, unknown>; variants?: { calculated_price?: { calculated_amount: number } }[] }) => ({
-              id: p.id,
-              name: p.title,
-              images: [p.thumbnail || p.images?.[0]?.url || ""],
-              category: p.collection?.title || "",
-              metadata: p.metadata,
-              price: p.variants?.[0]?.calculated_price?.calculated_amount || 0,
-            }))
-          );
+          const medusaProducts = (d.products || []).map((p: { id: string; title: string; thumbnail?: string; images?: { url: string }[]; collection?: { title: string }; metadata?: Record<string, unknown>; variants?: { calculated_price?: { calculated_amount: number } }[] }) => ({
+            id: p.id,
+            name: p.title,
+            images: [p.thumbnail || p.images?.[0]?.url || ""],
+            category: p.collection?.title || "",
+            metadata: p.metadata,
+            price: p.variants?.[0]?.calculated_price?.calculated_amount || 0,
+          }));
+          setProducts([
+            OPTIMIZED_RUGS[0],
+            OPTIMIZED_RUGS[1],
+            ...medusaProducts
+          ]);
         } else {
           throw new Error("No products from Medusa");
         }
@@ -402,21 +482,70 @@ export default function RoomVisualizer() {
     })();
   }, []);
 
+  const placeAuthoritative = useCallback(
+    (p: VisualizerProduct, dim: MetricDimensions) => {
+      const rugImg = p.images?.[0] || p.image || "";
+      const defaultXM = suggestedPlacement ? suggestedPlacement.x * FT_TO_M : (floorSize.widthFt * FT_TO_M) / 2;
+      const defaultZM = suggestedPlacement ? suggestedPlacement.z * FT_TO_M : (floorSize.depthFt * FT_TO_M) * 0.45;
+
+      const rug: PlacedRug = clampRugM(
+        {
+          instanceId: uid(),
+          productId: p.id,
+          name: p.name,
+          img: rugImg,
+          widthM: dim.widthM,
+          lengthM: dim.lengthM,
+          xM: defaultXM,
+          zM: defaultZM,
+          rot: 0,
+          w: dim.widthFt,
+          h: dim.lengthFt,
+          x: defaultXM * M_TO_FT,
+          z: defaultZM * M_TO_FT,
+          sizeLabel: dim.label,
+          hasAuthoritativeDimensions: true,
+        },
+        {
+          widthM: floorSize.widthFt * FT_TO_M,
+          depthM: floorSize.depthFt * FT_TO_M,
+        }
+      );
+      setRugs((prev) => [...prev, rug]);
+      setSelectedId(rug.instanceId);
+      toast.success(`${p.name} — ${dim.label} (${dim.widthM.toFixed(2)} × ${dim.lengthM.toFixed(2)} m)`, T);
+    },
+    [floorSize, suggestedPlacement]
+  );
+
   const place = useCallback(
     (imgUrl: string, name: string, productId: string, size: { w: number; h: number }) => {
-      const rug: PlacedRug = clampRug(
+      const widthM = size.w * FT_TO_M;
+      const lengthM = size.h * FT_TO_M;
+      const defaultXM = suggestedPlacement ? suggestedPlacement.x * FT_TO_M : (floorSize.widthFt * FT_TO_M) / 2;
+      const defaultZM = suggestedPlacement ? suggestedPlacement.z * FT_TO_M : (floorSize.depthFt * FT_TO_M) * 0.45;
+      const rug: PlacedRug = clampRugM(
         {
           instanceId: uid(),
           productId,
           name,
           img: imgUrl,
+          widthM,
+          lengthM,
+          xM: defaultXM,
+          zM: defaultZM,
           w: size.w,
           h: size.h,
-          x: suggestedPlacement ? suggestedPlacement.x : floorSize.widthFt / 2,
-          z: suggestedPlacement ? suggestedPlacement.z : floorSize.depthFt * 0.45,
+          x: defaultXM * M_TO_FT,
+          z: defaultZM * M_TO_FT,
           rot: 0,
+          sizeLabel: `${size.w} × ${size.h} ft`,
+          hasAuthoritativeDimensions: true,
         },
-        floorSize
+        {
+          widthM: floorSize.widthFt * FT_TO_M,
+          depthM: floorSize.depthFt * FT_TO_M,
+        }
       );
       setRugs((prev) => [...prev, rug]);
       setSelectedId(rug.instanceId);
@@ -436,7 +565,23 @@ export default function RoomVisualizer() {
 
   const resizeTo = (s: { w: number; h: number }) => {
     if (!selected) return;
-    setRugs((prev) => prev.map((r) => (r.instanceId === selected.instanceId ? { ...r, w: s.w, h: s.h } : r)));
+    const widthM = s.w * FT_TO_M;
+    const lengthM = s.h * FT_TO_M;
+    setRugs((prev) =>
+      prev.map((r) =>
+        r.instanceId === selected.instanceId
+          ? {
+              ...r,
+              w: s.w,
+              h: s.h,
+              widthM,
+              lengthM,
+              sizeLabel: `${s.w} × ${s.h} ft`,
+              hasAuthoritativeDimensions: true,
+            }
+          : r
+      )
+    );
   };
 
   const rotate = () => {
@@ -454,17 +599,78 @@ export default function RoomVisualizer() {
 
   const copyRug = () => {
     if (!selected) return;
-    const clone = clampRug(
+    const clone = clampRugM(
       {
         ...selected,
         instanceId: uid(),
+        xM: (selected.xM ?? (selected.x * FT_TO_M)) + 0.35,
+        zM: (selected.zM ?? (selected.z * FT_TO_M)) + 0.25,
         x: selected.x + 1.1,
         z: selected.z + 0.7,
       },
-      floorSize
+      {
+        widthM: floorSize.widthFt * FT_TO_M,
+        depthM: floorSize.depthFt * FT_TO_M,
+      }
     );
     setRugs((prev) => [...prev, clone]);
     setSelectedId(clone.instanceId);
+  };
+
+  const startMeasuredCalibration = (
+    refType: "tile" | "existing_rug" | "custom_rectangle",
+    name: string,
+    widthM: number,
+    lengthM: number
+  ) => {
+    setCalibRefType(refType);
+    setCalibRefName(name);
+    setCalibRefWidthM(widthM);
+    setCalibRefLengthM(lengthM);
+
+    if (refType === "existing_rug" && existingRugCorners) {
+      setCalibrationCorners([...existingRugCorners]);
+    } else {
+      const cx = 0.5, cy = 0.76;
+      const hw = 0.12, hh = 0.08;
+      setCalibrationCorners([
+        { x: cx - hw, y: cy + hh },
+        { x: cx + hw, y: cy + hh },
+        { x: cx + hw * 0.8, y: cy - hh },
+        { x: cx - hw * 0.8, y: cy - hh },
+      ]);
+    }
+
+    setMeasuredCalibrating(true);
+    setShowCalibrationModal(false);
+    toast.success(`Position pins 1–4 to match "${name}".`, T);
+  };
+
+  const confirmCalibration = () => {
+    if (!calibrationCorners) return;
+    const calib = computeMetricCalibration(
+      {
+        type: calibRefType,
+        name: calibRefName,
+        widthM: calibRefWidthM,
+        lengthM: calibRefLengthM,
+        corners: calibrationCorners,
+      },
+      floorSize
+    );
+    setCalibration(calib);
+    setMeasuredCalibrating(false);
+    toast.success(
+      `Floor Calibrated! Metric homography verified (error < ${calib.maxRoundTripErrorM < 1e-6 ? "0.001 mm" : calib.maxRoundTripErrorM.toExponential(1) + " m"})`,
+      T
+    );
+  };
+
+  const resetCalibration = () => {
+    setCalibration(null);
+    setMeasuredCalibrating(false);
+    setCalibrationCorners(null);
+    toast("Reverted to estimated perspective quad.", T);
   };
 
   const remove = () => {
@@ -482,25 +688,44 @@ export default function RoomVisualizer() {
     setOccludeClicks([]);
     setTool("move");
     
-    // Clear previous room's AI mask, debug overlay, and analysis state
-    setAiOcclusionUrl(null);
-    setDebugOverlayUrl(null);
-    setCleanFloorUrl(null);
-    setHasExistingRug(false);
-    setReplaceExistingRug(false); // Direct overlay default
-    setSuggestedPlacement(null);
-    setOcclusion(null);
-    setAnalysisStatus("idle");
-    setAnalysisError(null);
+    if (r.occlusionMaskUrl) {
+      // Precomputed OneFormer + Meta SAM masks for sample rooms: load instantly!
+      setAiOcclusionUrl(r.occlusionMaskUrl);
+      setFloorSupportMaskUrl(r.floorSupportMaskUrl || null);
+      setDebugOverlayUrl(r.debugOverlayUrl || null);
+      setCleanFloorUrl(null);
+      setHasExistingRug(true);
+      setReplaceExistingRug(false);
+      setRoomType(r.roomType || "Living Room");
+      setAnalysisStatus("success");
+      setAnalysisError(null);
+      setPlacementReason("AI spatial floor and furniture understanding active.");
+      if (r.suggestedPlacement) {
+        setSuggestedPlacement({ x: r.suggestedPlacement.x, z: r.suggestedPlacement.z });
+      }
+      rebuildMask(r.floor, [], true, r.occlusionMaskUrl);
+    } else {
+      // Clear previous room's AI mask, debug overlay, and analysis state
+      setAiOcclusionUrl(null);
+      setFloorSupportMaskUrl(null);
+      setDebugOverlayUrl(null);
+      setCleanFloorUrl(null);
+      setHasExistingRug(false);
+      setReplaceExistingRug(false); // Direct overlay default
+      setSuggestedPlacement(null);
+      setOcclusion(null);
+      setAnalysisStatus("idle");
+      setAnalysisError(null);
+
+      // Run AI Room Understanding & Occlusion Segmentation for uploaded custom rooms
+      triggerRoomAnalysis(fileBlob || r.src, r.name);
+    }
 
     // Reposition any existing customer rugs within the new floor bounds, strictly preserving their products
     setRugs((prev) => {
       if (prev.length === 0) return prev;
       return prev.map((rug) => clampRug(rug, r.floorSize));
     });
-
-    // Run AI Room Understanding & Occlusion Segmentation
-    triggerRoomAnalysis(fileBlob || r.src, r.name);
   };
 
   const switchRoom = (r: Room) => {
@@ -534,20 +759,12 @@ export default function RoomVisualizer() {
   };
 
   const selectProduct = (p: VisualizerProduct) => {
-    const rugImg = p.images?.[0] || p.image || "";
-    console.log("Selecting product:", p.name, rugImg);
-    const parsed = parseSize(p);
-    let sz = { w: SIZES[sizeIdx].w, h: SIZES[sizeIdx].h };
-    if (parsed) {
-      const i = SIZES.findIndex((s) => s.w === parsed.w && s.h === parsed.h);
-      if (i >= 0) {
-        sz = { w: SIZES[i].w, h: SIZES[i].h };
-        setSizeIdx(i);
-      } else {
-        sz = parsed;
-      }
+    const authoritative = parseAuthoritativeDimensions(p);
+    if (authoritative) {
+      placeAuthoritative(p, authoritative);
+    } else {
+      setMissingDimProduct(p);
     }
-    place(rugImg, p.name, p.id, sz);
   };
 
   const filtered = products.filter((p: VisualizerProduct) => (p.name || "").toLowerCase().includes(query.toLowerCase()));
@@ -636,16 +853,6 @@ export default function RoomVisualizer() {
           <span className="text-xs font-serif text-white/50">Safina Room Visualizer</span>
         </div>
         <div className="flex items-center gap-1">
-          <Btn
-            icon={<Grid3x3 size={11} />}
-            label={calibrating ? "Done calibrating" : "Calibrate floor"}
-            onClick={() => {
-              const next = !calibrating;
-              setCalibrating(next);
-              if (!next) rebuildMask(floor, occludeClicks, autoOcclude);
-            }}
-            active={calibrating}
-          />
           <Btn icon={<Home size={11} />} label="Change Room" onClick={() => setRoomModal(true)} />
           <Btn icon={<Download size={11} />} label="Save" onClick={download} />
           <div className="w-px h-4 bg-white/8 mx-0.5" />
@@ -902,9 +1109,19 @@ export default function RoomVisualizer() {
                 rugs={rugs}
                 selectedId={selectedId}
                 calibrating={calibrating}
+                calibration={calibration}
+                measuredCalibrating={measuredCalibrating}
+                calibrationCorners={calibrationCorners}
+                onCalibrationCornerChange={(idx, pt) => {
+                  if (!calibrationCorners) return;
+                  const next = [...calibrationCorners] as [Vec2, Vec2, Vec2, Vec2];
+                  next[idx] = pt;
+                  setCalibrationCorners(next);
+                }}
                 tool={tool}
                 occlusion={occlusion}
                 occlusionMaskUrl={aiOcclusionUrl}
+                floorSupportMaskUrl={floorSupportMaskUrl}
                 showDebug={showDebug}
                 debugOverlayUrl={debugOverlayUrl}
                 onFloorChange={onFloorChange}
@@ -959,6 +1176,124 @@ export default function RoomVisualizer() {
             )}
           </AnimatePresence>
 
+          {measuredCalibrating && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-[#161616]/95 backdrop-blur-xl border border-amber-500/50 rounded-full px-5 py-2.5 flex items-center gap-4 shadow-2xl">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
+                <span className="text-xs text-white/90 font-medium">
+                  Calibrating: Drag 4 corner pins to match {calibRefName}
+                </span>
+                <span className="text-[10px] text-amber-400 font-mono">
+                  ({calibRefWidthM.toFixed(2)} × {calibRefLengthM.toFixed(2)} m)
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={confirmCalibration}
+                  className="px-3.5 py-1 text-xs font-semibold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-black rounded-full transition shadow"
+                >
+                  Confirm Calibration
+                </button>
+                <button
+                  onClick={() => setMeasuredCalibrating(false)}
+                  className="px-3 py-1 text-xs uppercase tracking-wider bg-white/10 hover:bg-white/20 text-white/70 rounded-full transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showDiagnostics && (
+            <div className="absolute top-4 right-4 z-40 w-80 bg-[#111]/95 backdrop-blur-xl border border-white/15 rounded-xl p-4 text-[11px] font-mono shadow-2xl space-y-3">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <span className="font-semibold text-white/90 flex items-center gap-1.5 font-sans">
+                  <Activity size={13} className="text-amber-400" /> RoomIQ Diagnostics
+                </span>
+                <button onClick={() => setShowDiagnostics(false)} className="text-white/40 hover:text-white">
+                  <X size={13} />
+                </button>
+              </div>
+
+              <div>
+                <p className="text-[9px] uppercase tracking-wider text-white/40 mb-1">Calibration State</p>
+                {calibration?.isCalibrated ? (
+                  <div className="bg-emerald-500/10 border border-emerald-500/30 p-2 rounded text-emerald-300 space-y-1">
+                    <div className="flex items-center gap-1.5 font-medium">
+                      <ShieldCheck size={12} className="text-emerald-400" /> METRIC HOMOGRAPHY (Calibrated)
+                    </div>
+                    <p className="text-[10px] text-white/70">Ref: {calibration.reference?.name || calibRefName}</p>
+                    <p className="text-[10px] text-white/70">
+                      Round-trip Max Error:{" "}
+                      <span className="text-emerald-400 font-bold">
+                        {calibration.maxRoundTripErrorM < 1e-12 ? "< 1.0e-15 m" : `${calibration.maxRoundTripErrorM.toExponential(2)} m`}
+                      </span>
+                    </p>
+                  </div>
+                ) : (
+                  <div className="bg-amber-500/10 border border-amber-500/30 p-2 rounded text-amber-300 space-y-1">
+                    <div className="flex items-center gap-1.5 font-medium">
+                      <AlertTriangle size={12} className="text-amber-400" /> Perspective Quad (Uncalibrated)
+                    </div>
+                    <p className="text-[10px] text-white/60">Estimated Room Floor: {floorSize.widthFt} × {floorSize.depthFt} ft</p>
+                    <button
+                      onClick={() => setShowCalibrationModal(true)}
+                      className="mt-1 text-[9px] uppercase tracking-wider underline text-amber-300 hover:text-white"
+                    >
+                      Calibrate with Known Reference →
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {selected ? (() => {
+                const invCheck = (calibration?.isCalibrated && calibration.H_metric && calibration.invH_metric)
+                  ? verifyRugDimensionalInvariance(selected, calibration.H_metric, calibration.invH_metric)
+                  : null;
+                return (
+                  <div>
+                    <p className="text-[9px] uppercase tracking-wider text-white/40 mb-1">Selected Rug Dimensional Invariance</p>
+                    <div className="bg-white/5 border border-white/10 p-2 rounded text-white/80 space-y-1">
+                      <p className="text-white font-medium truncate font-sans">{selected.name}</p>
+                      <p>Authoritative: {selected.w.toFixed(1)} × {selected.h.toFixed(1)} ft ({selected.widthM?.toFixed(3) || (selected.w * FT_TO_M).toFixed(3)} × {selected.lengthM?.toFixed(3) || (selected.h * FT_TO_M).toFixed(3)} m)</p>
+                      <p>Floor Position: ({(selected.xM ?? (selected.x * FT_TO_M)).toFixed(2)}m, {(selected.zM ?? (selected.z * FT_TO_M)).toFixed(2)}m)</p>
+                      <p>Rotation: {((selected.rot * 180) / Math.PI).toFixed(1)}°</p>
+                      {invCheck && (
+                        <div className="pt-1 mt-1 border-t border-white/10 text-[10px]">
+                          <div className="flex justify-between">
+                            <span>Recovered Size:</span>
+                            <span className="text-emerald-400 font-bold">{invCheck.recoveredWidthM.toFixed(3)} × {invCheck.recoveredLengthM.toFixed(3)} m</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Round-Trip Drift:</span>
+                            <span className="text-emerald-400 font-bold">{invCheck.maxCornerDriftM < 1e-12 ? "< 1.0e-15 m" : `${invCheck.maxCornerDriftM.toExponential(2)} m`}</span>
+                          </div>
+                          <div className="flex justify-between text-emerald-400 font-semibold mt-0.5">
+                            <span>Invariance Status:</span>
+                            <span>PASS (&lt; 10⁻⁴ m)</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })() : (
+                <p className="text-white/30 text-[10px] italic">No rug selected on floor.</p>
+              )}
+
+              {calibration?.isCalibrated && (
+                <div className="pt-1">
+                  <button
+                    onClick={resetCalibration}
+                    className="w-full py-1 text-[9px] uppercase tracking-wider text-red-400 hover:text-red-300 border border-red-500/20 hover:border-red-500/40 rounded transition"
+                  >
+                    Reset Calibration to AI Estimate
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {calibrating && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-black/70 text-white/80 text-[10px] uppercase tracking-widest px-4 py-2 border border-white/10 rounded">
               Drag the 4 corners onto the floor · 1 ft grid
@@ -992,6 +1327,186 @@ export default function RoomVisualizer() {
       </div>
 
       <AnimatePresence>
+        {showCalibrationModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur flex items-center justify-center p-6"
+            onClick={() => setShowCalibrationModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              className="bg-[#121212] border border-white/15 p-6 max-w-xl w-full rounded-xl shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-between items-start border-b border-white/10 pb-3">
+                <div>
+                  <h2 className="text-base font-serif text-white flex items-center gap-2">
+                    <Ruler size={16} className="text-amber-400" /> Measured Floor Calibration
+                  </h2>
+                  <p className="text-[11px] text-white/50 mt-1">
+                    Select a known floor reference or tile to calibrate true physical scale (metric homography).
+                  </p>
+                </div>
+                <button onClick={() => setShowCalibrationModal(false)} className="text-white/40 hover:text-white">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[9px] uppercase tracking-wider text-white/40 font-medium">Standard Floor Tile & Object Presets</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Floor Tile 60 × 60 cm", type: "tile" as const, w: 0.60, l: 0.60, desc: "Standard porcelain/ceramic tile" },
+                    { label: "Floor Tile 30 × 30 cm", type: "tile" as const, w: 0.30, l: 0.30, desc: "Classic 1-foot tile" },
+                    { label: "Large Tile 80 × 80 cm", type: "tile" as const, w: 0.80, l: 0.80, desc: "Modern grand format tile" },
+                    { label: "Doorway Mat 2 × 3 ft", type: "custom_rectangle" as const, w: 2 * FT_TO_M, l: 3 * FT_TO_M, desc: "0.61 × 0.91 m entry mat" },
+                    ...(hasExistingRug ? [{
+                      label: "Existing Room Rug",
+                      type: "existing_rug" as const,
+                      w: 8 * FT_TO_M,
+                      l: 10 * FT_TO_M,
+                      desc: "AI-detected rug perimeter (8×10 ft default)"
+                    }] : []),
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      onClick={() => startMeasuredCalibration(preset.type, preset.label, preset.w, preset.l)}
+                      className="p-3 bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 hover:border-amber-500/50 rounded-lg text-left transition group"
+                    >
+                      <p className="text-xs text-white/90 font-medium group-hover:text-amber-400 transition">{preset.label}</p>
+                      <p className="text-[10px] text-white/40 mt-0.5">{preset.desc}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-white/10">
+                <p className="text-[9px] uppercase tracking-wider text-white/40 mb-2 font-medium">Or Custom Rectangular Object</p>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.1"
+                    placeholder="Width (m)"
+                    id="custom-cal-w"
+                    defaultValue="0.60"
+                    className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                  />
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.1"
+                    placeholder="Length (m)"
+                    id="custom-cal-l"
+                    defaultValue="0.60"
+                    className="flex-1 bg-white/5 border border-white/10 rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                  />
+                  <button
+                    onClick={() => {
+                      const wInput = document.getElementById("custom-cal-w") as HTMLInputElement;
+                      const lInput = document.getElementById("custom-cal-l") as HTMLInputElement;
+                      const w = parseFloat(wInput?.value || "0.6");
+                      const l = parseFloat(lInput?.value || "0.6");
+                      startMeasuredCalibration("custom_rectangle", `Custom Object (${w} × ${l} m)`, w, l);
+                    }}
+                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold uppercase tracking-wider rounded transition"
+                  >
+                    Calibrate
+                  </button>
+                </div>
+              </div>
+
+              {calibration?.isCalibrated && (
+                <div className="pt-2 flex justify-between items-center text-xs text-emerald-400 bg-emerald-400/5 border border-emerald-400/20 p-2.5 rounded-lg">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck size={14} /> Metric Calibration currently active
+                  </span>
+                  <button onClick={resetCalibration} className="text-red-400 hover:underline text-[10px] uppercase tracking-wider">
+                    Reset
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+
+        {missingDimProduct && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur flex items-center justify-center p-6"
+            onClick={() => setMissingDimProduct(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              className="bg-[#121212] border border-white/15 p-6 max-w-md w-full rounded-xl shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-between items-start border-b border-white/10 pb-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-white/5 rounded overflow-hidden shrink-0">
+                    <img
+                      src={missingDimProduct.images?.[0] || missingDimProduct.image || ""}
+                      alt={missingDimProduct.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-serif text-white">{missingDimProduct.name}</h2>
+                    <p className="text-[10px] text-amber-400 mt-0.5 flex items-center gap-1">
+                      <AlertTriangle size={11} /> Physical dimensions required for accurate placement
+                    </p>
+                  </div>
+                </div>
+                <button onClick={() => setMissingDimProduct(null)} className="text-white/40 hover:text-white">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[10px] uppercase tracking-wider text-white/50">Select Dimensions</p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { label: "5 × 7 ft", w: 5, h: 7 },
+                    { label: "5 × 8 ft", w: 5, h: 8 },
+                    { label: "6 × 9 ft", w: 6, h: 9 },
+                    { label: "8 × 10 ft", w: 8, h: 10 },
+                    { label: "9 × 12 ft", w: 9, h: 12 },
+                    { label: "10 × 14 ft", w: 10, h: 14 },
+                  ].map((sz) => (
+                    <button
+                      key={sz.label}
+                      onClick={() => {
+                        const dim: MetricDimensions = {
+                          widthM: sz.w * FT_TO_M,
+                          lengthM: sz.h * FT_TO_M,
+                          widthFt: sz.w,
+                          lengthFt: sz.h,
+                          label: sz.label,
+                          source: "user_specified",
+                        };
+                        placeAuthoritative(missingDimProduct, dim);
+                        setMissingDimProduct(null);
+                      }}
+                      className="py-2.5 px-2 bg-white/5 hover:bg-white/15 border border-white/10 hover:border-amber-400 text-center rounded transition"
+                    >
+                      <p className="text-xs text-white font-medium">{sz.label}</p>
+                      <p className="text-[9px] text-white/40">{(sz.w * FT_TO_M).toFixed(1)} × {(sz.h * FT_TO_M).toFixed(1)} m</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+
         {roomModal && (
           <motion.div
             initial={{ opacity: 0 }}

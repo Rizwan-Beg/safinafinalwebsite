@@ -32,20 +32,30 @@ if __name__ == "__main__":
         sys.exit(1)
         
     with open(image_path, "rb") as f:
-        result = analyze_room_image(f, base_url="/")
+        img_bytes = f.read()
+    if len(img_bytes) == 0:
+        print(json.dumps({"error": f"Image file is empty: {image_path}"}))
+        sys.exit(1)
+    result = analyze_room_image(img_bytes, base_url="/")
         
     # If a custom output directory is provided for Next.js public directory
     if masks_out_dir and os.path.exists(masks_out_dir):
         import shutil
-        mask_file = os.path.basename(result["occlusion_mask_url"])
-        debug_file = os.path.basename(result["debug_overlay_url"])
         src_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated_images")
         
+        mask_file = os.path.basename(result["occlusion_mask_url"])
         shutil.copy(os.path.join(src_dir, mask_file), os.path.join(masks_out_dir, mask_file))
-        shutil.copy(os.path.join(src_dir, debug_file), os.path.join(masks_out_dir, debug_file))
-        
         result["occlusion_mask_url"] = f"/visualizer-masks/{mask_file}"
-        result["debug_overlay_url"] = f"/visualizer-masks/{debug_file}"
+        
+        if result.get("floor_support_mask_url"):
+            support_file = os.path.basename(result["floor_support_mask_url"])
+            shutil.copy(os.path.join(src_dir, support_file), os.path.join(masks_out_dir, support_file))
+            result["floor_support_mask_url"] = f"/visualizer-masks/{support_file}"
+            
+        if result.get("debug_overlay_url"):
+            debug_file = os.path.basename(result["debug_overlay_url"])
+            shutil.copy(os.path.join(src_dir, debug_file), os.path.join(masks_out_dir, debug_file))
+            result["debug_overlay_url"] = f"/visualizer-masks/{debug_file}"
         
     print(json.dumps(result, cls=NumpyEncoder))
 

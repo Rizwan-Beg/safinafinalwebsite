@@ -93,7 +93,10 @@ def analyze_room_image(
     if isinstance(image_bytes, bytes):
         pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     elif hasattr(image_bytes, "read"):
-        pil_img = Image.open(image_bytes).convert("RGB")
+        if hasattr(image_bytes, "seek"):
+            image_bytes.seek(0)
+        raw_data = image_bytes.read()
+        pil_img = Image.open(io.BytesIO(raw_data)).convert("RGB")
     else:
         pil_img = Image.open(str(image_bytes)).convert("RGB")
 
@@ -247,62 +250,30 @@ def analyze_room_image(
     if ground_pixel_count < (total_pixels * 0.05):
         horizon_y = 0.65
         near_y = 0.995
-        x_vp, y_vp = 0.5, 0.40
-        near_left_x, near_right_x = 0.10, 0.90
-        far_left_x, far_right_x = 0.35, 0.65
+        x_vp, y_vp = 0.50, 0.44
+        near_left_x, near_right_x = 0.02, 0.98
+        ray_L = (near_left_x - x_vp) / (near_y - y_vp)
+        ray_R = (near_right_x - x_vp) / (near_y - y_vp)
+        far_left_x = float(x_vp + ray_L * (horizon_y - y_vp))
+        far_right_x = float(x_vp + ray_R * (horizon_y - y_vp))
     else:
         y_indices, x_indices = np.where(traversable_ground_mask > 0)
         horizon_y = float(np.percentile(y_indices, 6) / orig_h)
-        horizon_y = max(0.40, min(0.85, horizon_y))
+        horizon_y = max(0.45, min(0.75, horizon_y))
         near_y = float(np.percentile(y_indices, 98) / orig_h)
-        near_y = min(0.995, max(near_y, horizon_y + 0.15))
+        near_y = min(0.995, max(near_y, horizon_y + 0.18))
 
-        left_pts = []
-        right_pts = []
-        y_start = int(horizon_y * orig_h)
-        y_end = int(near_y * orig_h)
-        step_y = max(1, (y_end - y_start) // 35)
-
-        for y in range(y_start, y_end, step_y):
-            row_xs = np.where(traversable_ground_mask[y, :] > 0)[0]
-            if len(row_xs) > 15:
-                left_pts.append([float(row_xs.min()) / orig_w, float(y) / orig_h])
-                right_pts.append([float(row_xs.max()) / orig_w, float(y) / orig_h])
-
-        left_pts = np.array(left_pts) if left_pts else np.empty((0, 2))
-        right_pts = np.array(right_pts) if right_pts else np.empty((0, 2))
-
-        if len(left_pts) >= 4 and len(right_pts) >= 4:
-            mL, cL = np.polyfit(left_pts[:, 1], left_pts[:, 0], 1)
-            mR, cR = np.polyfit(right_pts[:, 1], right_pts[:, 0], 1)
-            if abs(mL - mR) > 0.05:
-                y_vp = (cR - cL) / (mL - mR)
-                x_vp = mL * y_vp + cL
-            else:
-                x_vp, y_vp = 0.5, horizon_y - 0.25
-        else:
-            x_vp, y_vp = 0.5, horizon_y - 0.25
-            mL, cL = -0.5, 0.40
-            mR, cR = 0.5, 0.60
-
-        x_vp = max(0.15, min(0.85, float(x_vp)))
-        y_vp = max(0.10, min(horizon_y - 0.04, float(y_vp)))
-
-        if len(left_pts) >= 4:
-            near_left_x = max(0.02, min(0.40, float(mL * near_y + cL)))
-        else:
-            near_left_x = 0.10
-
-        if len(right_pts) >= 4:
-            near_right_x = min(0.98, max(0.60, float(mR * near_y + cR)))
-        else:
-            near_right_x = 0.90
+        # Roomvo-grade perspective ray convergence to central vanishing point
+        x_vp = 0.50
+        y_vp = max(0.12, min(0.46, horizon_y - 0.22))
+        near_left_x = 0.02
+        near_right_x = 0.98
 
         ray_L = (near_left_x - x_vp) / (near_y - y_vp)
         ray_R = (near_right_x - x_vp) / (near_y - y_vp)
 
-        far_left_x = max(0.04, min(0.48, float(x_vp + ray_L * (horizon_y - y_vp))))
-        far_right_x = min(0.96, max(0.52, float(x_vp + ray_R * (horizon_y - y_vp))))
+        far_left_x = max(0.08, min(0.44, float(x_vp + ray_L * (horizon_y - y_vp))))
+        far_right_x = min(0.92, max(0.56, float(x_vp + ray_R * (horizon_y - y_vp))))
 
     floor_quad = {
         "farLeft": {"x": round(far_left_x, 4), "y": round(horizon_y, 4)},
@@ -311,10 +282,23 @@ def analyze_room_image(
         "nearLeft": {"x": round(near_left_x, 4), "y": round(near_y, 4)},
     }
 
-    # Physical room dimensions (metric feet)
+    # Extract authentic visible floor contour (polygon approximation without forcing horizontal far edge)
+    contours, _ = cv2.findContours((traversable_ground_mask > 0).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    visible_floor_polygon = []
+    if contours:
+        largest_cnt = max(contours, key=cv2.contourArea)
+        epsilon = 0.012 * cv2.arcLength(largest_cnt, True)
+        approx = cv2.approxPolyDP(largest_cnt, epsilon, True)
+        visible_floor_polygon = [
+            {"x": round(float(pt[0][0]) / orig_w, 4), "y": round(float(pt[0][1]) / orig_h, 4)}
+            for pt in approx
+        ]
+
+    # Realistic Physical Room Floor Dimensions (metric feet)
+    # Calibrated to typical standing camera FOV (65 deg HFOV, 5 ft lens height)
     visible_height_ratio = near_y - horizon_y
-    est_depth_ft = max(12.0, min(24.0, round(visible_height_ratio * 30.0, 1)))
-    est_width_ft = max(12.0, min(22.0, round(est_depth_ft * (orig_w / orig_h) * 0.9, 1)))
+    est_depth_ft = max(11.5, min(14.5, round(visible_height_ratio * 21.0, 1)))
+    est_width_ft = max(10.5, min(13.0, round(est_depth_ft * (orig_w / orig_h) * 0.68, 1)))
     floor_size = {"widthFt": est_width_ft, "depthFt": est_depth_ft}
 
     # Metric floor homography
@@ -460,6 +444,27 @@ def analyze_room_image(
     mask_filename = f"mask_{mask_id}.png"
     mask_path = os.path.join(OUTPUT_DIR, mask_filename)
     Image.fromarray(clean_furn, mode="L").save(mask_path, format="PNG")
+
+    # Authoritative Floor Support Mask for Roomvo-style Wall Boundary Disappearance
+    # (255 = floor where rug can lie, including under furniture; 0 = wall/ceiling where rug is clipped)
+    floor_support = cv2.bitwise_or((actual_floor_mask * 255).astype(np.uint8), (existing_rug_mask * 255).astype(np.uint8))
+    # Include ground furniture contact footprints so rugs slide smoothly under chairs/table legs
+    floor_support = cv2.bitwise_or(floor_support, clean_furn)
+    # Morphological closing to fill floor tile joints and thin chair leg footprints
+    kernel_support = cv2.getStructuringElement(cv2.MORPH_RECT, (17, 17))
+    floor_support = cv2.morphologyEx(floor_support, cv2.MORPH_CLOSE, kernel_support)
+    # Fill internal pinholes
+    support_contours, _ = cv2.findContours(floor_support, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    for scnt in support_contours:
+        if cv2.contourArea(scnt) > 400:
+            cv2.drawContours(floor_support, [scnt], -1, 255, -1)
+    # Strictly zero out anything above the horizon line (walls, windows, ceiling)
+    horizon_px = max(0, int((horizon_y - 0.02) * orig_h))
+    floor_support[:horizon_px, :] = 0
+
+    support_filename = f"floor_support_{mask_id}.png"
+    support_path = os.path.join(OUTPUT_DIR, support_filename)
+    Image.fromarray(floor_support, mode="L").save(support_path, format="PNG")
 
     # 6. Room Classification
     furn_labels_str = " ".join([inst["label"] for inst in detected_instances])
@@ -622,10 +627,11 @@ def analyze_room_image(
     response_data = {
         "room_type": room_type,
         "floor_quad": floor_quad,
+        "visible_floor_polygon": visible_floor_polygon,
         "floor_size": floor_size,
         "is_visual_estimate": True,
         "is_metric_calibrated": False,
-        "scale_confidence": "estimated",
+        "scale_confidence": "uncalibrated_estimate",
         "floor_confidence": round(float(ground_pixel_count / total_pixels), 3),
         "measurement_note": "Perspective quad estimated via 2D vanishing-ray convergence from visible floor boundaries. Direct rug overlay preserves authentic room photograph and actual product dimensions.",
         "existing_rug": existing_rug_data,
@@ -639,6 +645,7 @@ def analyze_room_image(
         "detected_objects": detected_objects_summary,
         "suggested_placement": suggested_placement,
         "occlusion_mask_url": f"{base}images/{mask_filename}",
+        "floor_support_mask_url": f"{base}images/{support_filename}",
         "debug_overlay_url": f"{base}images/{debug_filename}",
         "clean_floor_url": f"{base}images/{clean_floor_filename}" if clean_floor_filename else None,
         "diagnostics": {

@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCw } from "lucide-react";
 import {
+  FT_TO_M,
+  M_TO_FT,
   applyH,
   canvasToImage,
   coverLayout,
@@ -11,12 +13,14 @@ import {
   invertH,
   pointInPolygon,
   polygonCentroid,
+  rugFloorCornersM,
   rugFloorCorners,
   type FloorQuad,
   type FloorSize,
   type ImageLayout,
   type PlacedRug,
   type Vec2,
+  type MetricCalibration,
 } from "./floorMath";
 
 export type PointerTool = "move" | "under" | "reveal";
@@ -29,9 +33,14 @@ type Props = {
   rugs: PlacedRug[];
   selectedId: string | null;
   calibrating: boolean;
+  calibration?: MetricCalibration | null;
+  measuredCalibrating?: boolean;
+  calibrationCorners?: [Vec2, Vec2, Vec2, Vec2] | null;
+  onCalibrationCornerChange?: (idx: number, pt: Vec2) => void;
   tool: PointerTool;
   occlusion: ImageData | null;
   occlusionMaskUrl?: string | null;
+  floorSupportMaskUrl?: string | null;
   showDebug?: boolean;
   debugOverlayUrl?: string | null;
   onFloorChange: (floor: FloorQuad) => void;
@@ -60,6 +69,9 @@ precision mediump float;
 varying vec2 v_uv;
 uniform sampler2D u_tex;
 uniform sampler2D u_room;
+uniform sampler2D u_floorSupport;
+uniform float u_hasFloorSupport;
+uniform float u_horizonY;
 uniform float u_shade;
 uniform float u_alpha;
 uniform float u_lightMix;
@@ -74,7 +86,19 @@ void main() {
 
   vec2 cssPt = vec2(gl_FragCoord.x, u_css.y * u_dpr - gl_FragCoord.y) / u_dpr;
   vec2 ruv = (cssPt - u_layout.xy) / u_layout.zw;
-  ruv = clamp(ruv, 0.0, 1.0);
+  
+  // Roomvo-grade wall boundary clipping:
+  // Discard fragments outside the photograph bounds
+  if (ruv.x < 0.0 || ruv.x > 1.0 || ruv.y < 0.0 || ruv.y > 1.0) discard;
+
+  // Discard fragments on walls, baseboards, or beyond the visible floor
+  if (u_hasFloorSupport > 0.5) {
+    float sup = texture2D(u_floorSupport, ruv).r;
+    if (sup < 0.15) discard;
+  } else {
+    if (ruv.y < u_horizonY) discard;
+  }
+
   vec3 room = texture2D(u_room, ruv).rgb;
 
   // Extract room luminance for natural ambient lighting
@@ -95,8 +119,28 @@ varying vec2 v_uv;
 uniform float u_sigma;
 uniform float u_maxAlpha;
 uniform vec2 u_innerSize;
+uniform sampler2D u_floorSupport;
+uniform float u_hasFloorSupport;
+uniform float u_horizonY;
+uniform vec4 u_layout;
+uniform vec2 u_css;
+uniform float u_dpr;
 
 void main() {
+  vec2 cssPt = vec2(gl_FragCoord.x, u_css.y * u_dpr - gl_FragCoord.y) / u_dpr;
+  vec2 ruv = (cssPt - u_layout.xy) / u_layout.zw;
+  
+  // Discard shadow outside the photograph frame
+  if (ruv.x < 0.0 || ruv.x > 1.0 || ruv.y < 0.0 || ruv.y > 1.0) discard;
+
+  // Shadow must never render on walls, baseboards, or beyond the floor boundary
+  if (u_hasFloorSupport > 0.5) {
+    float sup = texture2D(u_floorSupport, ruv).r;
+    if (sup < 0.15) discard;
+  } else {
+    if (ruv.y < u_horizonY) discard;
+  }
+
   // Continuous distance to rug perimeter
   vec2 p = abs(v_uv * 2.0 - 1.0);
   vec2 d = max(p - u_innerSize, vec2(0.0));
@@ -203,8 +247,13 @@ export default function FloorRugCanvas({
   tool,
   occlusion,
   occlusionMaskUrl,
+  floorSupportMaskUrl,
   showDebug,
   debugOverlayUrl,
+  calibration,
+  measuredCalibrating = false,
+  calibrationCorners,
+  onCalibrationCornerChange,
   onFloorChange,
   onRugsChange,
   onSelect,
@@ -228,8 +277,9 @@ export default function FloorRugCanvas({
   const HRef = useRef<number[] | null>(null);
   const invHRef = useRef<number[] | null>(null);
   const dragRef = useRef<
-    | { kind: "rug"; id: string; dx: number; dz: number }
+    | { kind: "rug"; id: string; dxM: number; dzM: number }
     | { kind: "corner"; key: keyof FloorQuad }
+    | { kind: "calib_corner"; idx: number }
     | { kind: "rotate"; id: string; cx: number; cz: number; start: number; base: number }
     | null
   >(null);
@@ -238,12 +288,17 @@ export default function FloorRugCanvas({
   const sizeRef = useRef(floorSize);
   const selectedRef = useRef(selectedId);
   const calRef = useRef(calibrating);
+  const calibrationRef = useRef(calibration);
+  const measuredCalibratingRef = useRef(measuredCalibrating);
+  const calibrationCornersRef = useRef(calibrationCorners);
+  const onCalibrationCornerChangeRef = useRef(onCalibrationCornerChange);
   const showDebugRef = useRef(showDebug);
   const toolRef = useRef(tool);
   const roomSrcRef = useRef(roomSrc);
   const floorPlateSrcRef = useRef(floorPlateSrc);
   const occRef = useRef(occlusion);
   const occMaskUrlRef = useRef(occlusionMaskUrl);
+  const floorSupportMaskUrlRef = useRef(floorSupportMaskUrl);
   const [layout, setLayout] = useState<ImageLayout | null>(null);
   const onFloorChangeRef = useRef(onFloorChange);
   const onRugsChangeRef = useRef(onRugsChange);
@@ -261,10 +316,15 @@ export default function FloorRugCanvas({
     sizeRef.current = floorSize;
     selectedRef.current = selectedId;
     calRef.current = calibrating;
+    calibrationRef.current = calibration;
+    measuredCalibratingRef.current = measuredCalibrating;
+    calibrationCornersRef.current = calibrationCorners;
+    onCalibrationCornerChangeRef.current = onCalibrationCornerChange;
     showDebugRef.current = showDebug;
     toolRef.current = tool;
     occRef.current = occlusion;
     occMaskUrlRef.current = occlusionMaskUrl;
+    floorSupportMaskUrlRef.current = floorSupportMaskUrl;
     roomSrcRef.current = roomSrc;
     floorPlateSrcRef.current = floorPlateSrc;
     onFloorChangeRef.current = onFloorChange;
@@ -273,7 +333,29 @@ export default function FloorRugCanvas({
     onToolbarRef.current = onToolbar;
     onReadyCanvasRef.current = onReadyCanvas;
     onOccludeClickRef.current = onOccludeClick;
-  }, [rugs, floor, floorSize, selectedId, calibrating, tool, occlusion, occlusionMaskUrl, roomSrc, floorPlateSrc, onFloorChange, onRugsChange, onSelect, onToolbar, onReadyCanvas, onOccludeClick]);
+  }, [
+    rugs,
+    floor,
+    floorSize,
+    selectedId,
+    calibrating,
+    calibration,
+    measuredCalibrating,
+    calibrationCorners,
+    onCalibrationCornerChange,
+    tool,
+    occlusion,
+    occlusionMaskUrl,
+    floorSupportMaskUrl,
+    roomSrc,
+    floorPlateSrc,
+    onFloorChange,
+    onRugsChange,
+    onSelect,
+    onToolbar,
+    onReadyCanvas,
+    onOccludeClick,
+  ]);
 
   const ensureTex = useCallback(async (gl: WebGLRenderingContext, url: string) => {
     const cached = texCache.current.get(url);
@@ -318,14 +400,29 @@ export default function FloorRugCanvas({
     const H = HRef.current;
     const layout = layoutRef.current;
     if (!H || !layout) return null;
-    return imageToCanvas(applyH(H, p), layout);
+    const uv = applyH(H, p);
+    if (!Number.isFinite(uv.x) || !Number.isFinite(uv.y)) return null;
+    return imageToCanvas(uv, layout);
   }, []);
 
   const unproject = useCallback((canvasPt: Vec2): Vec2 | null => {
     const inv = invHRef.current;
     const layout = layoutRef.current;
     if (!inv || !layout) return null;
-    return applyH(inv, canvasToImage(canvasPt, layout));
+    const imgPt = canvasToImage(canvasPt, layout);
+
+    // Safeguard against projection singularity near/above horizon when dragging into wall
+    const w = inv[6] * imgPt.x + inv[7] * imgPt.y + inv[8];
+    if (w <= 0.035) {
+      const depthM = sizeRef.current.depthFt * FT_TO_M;
+      const widthM = sizeRef.current.widthFt * FT_TO_M;
+      const xOffset = (imgPt.x - 0.5) * widthM * 2.8 + widthM * 0.5;
+      return { x: xOffset, y: depthM * 2.5 };
+    }
+
+    const floorPt = applyH(inv, imgPt);
+    if (!Number.isFinite(floorPt.x) || !Number.isFinite(floorPt.y)) return null;
+    return floorPt;
   }, []);
 
   const upload = (data: Float32Array) => {
@@ -370,9 +467,15 @@ export default function FloorRugCanvas({
         ? prev
         : layout
     );
-    const H = floorToImageH(floorRef.current, sizeRef.current);
+    const isCalibrated = Boolean(calibrationRef.current?.isCalibrated && calibrationRef.current.H_metric);
+    const H = isCalibrated
+      ? calibrationRef.current!.H_metric
+      : floorToImageH(floorRef.current, sizeRef.current);
+    const invH = isCalibrated
+      ? calibrationRef.current!.invH_metric
+      : (H ? invertH(H) : null);
     HRef.current = H;
-    invHRef.current = H ? invertH(H) : null;
+    invHRef.current = invH;
 
     gl.viewport(0, 0, pw, ph);
     gl.clearColor(0, 0, 0, 0);
@@ -394,11 +497,26 @@ export default function FloorRugCanvas({
       gl.uniform2f(gl.getUniformLocation(texP, "u_css"), cssW, cssH);
       gl.uniform1f(gl.getUniformLocation(texP, "u_dpr"), dpr);
       gl.uniform1f(gl.getUniformLocation(texP, "u_lightMix"), light ? 0.62 : 0);
+
+      const horizonY = Math.min(floorRef.current.farLeft.y, floorRef.current.farRight.y);
+      gl.uniform1f(gl.getUniformLocation(texP, "u_horizonY"), horizonY);
+
       const rTex = texCache.current.get(roomSrcRef.current);
       if (rTex) {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, rTex);
         gl.uniform1i(gl.getUniformLocation(texP, "u_room"), 1);
+      }
+
+      const activeSupportUrl = floorSupportMaskUrlRef.current;
+      const supTex = activeSupportUrl ? texCache.current.get(activeSupportUrl) : null;
+      if (supTex) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, supTex);
+        gl.uniform1i(gl.getUniformLocation(texP, "u_floorSupport"), 2);
+        gl.uniform1f(gl.getUniformLocation(texP, "u_hasFloorSupport"), 1.0);
+      } else {
+        gl.uniform1f(gl.getUniformLocation(texP, "u_hasFloorSupport"), 0.0);
       }
     };
     const bindSolid = () => {
@@ -456,9 +574,10 @@ export default function FloorRugCanvas({
         const cb = pxToClip(pb.x, pb.y, cssW, cssH);
         lines.push(ca.x, ca.y, 0, 0, cb.x, cb.y, 0, 0);
       };
-      const { widthFt, depthFt } = sizeRef.current;
-      for (let x = 0; x <= widthFt + 0.01; x += 1) addSeg({ x, y: 0 }, { x, y: depthFt });
-      for (let z = 0; z <= depthFt + 0.01; z += 1) addSeg({ x: 0, y: z }, { x: widthFt, y: z });
+      const widthM = sizeRef.current.widthFt * FT_TO_M;
+      const depthM = sizeRef.current.depthFt * FT_TO_M;
+      for (let x = 0; x <= widthM + 0.01; x += 0.5) addSeg({ x, y: 0 }, { x, y: depthM });
+      for (let z = 0; z <= depthM + 0.01; z += 0.5) addSeg({ x: 0, y: z }, { x: widthM, y: z });
       if (!lines.length) return;
       upload(new Float32Array(lines));
       bindSolid();
@@ -472,7 +591,7 @@ export default function FloorRugCanvas({
       pushGrid();
     }
 
-    const tessellate = (cornersFloor: Vec2[], expand = 0, offsetZ = 0) => {
+    const tessellate = (cornersFloorM: Vec2[], expand = 0, offsetZ = 0) => {
       if (!H) return null;
       const verts: number[] = [];
       const pts: Vec2[][] = [];
@@ -483,10 +602,10 @@ export default function FloorRugCanvas({
           const u = i / DIV;
           const a = 1 - u;
           const b = 1 - v;
-          // bilinear in floor space, then homography → perspective
+          // bilinear in physical floor space (metres), then homography -> perspective
           const p = {
-            x: cornersFloor[0].x * a * b + cornersFloor[1].x * u * b + cornersFloor[2].x * u * v + cornersFloor[3].x * a * v,
-            y: cornersFloor[0].y * a * b + cornersFloor[1].y * u * b + cornersFloor[2].y * u * v + cornersFloor[3].y * a * v,
+            x: cornersFloorM[0].x * a * b + cornersFloorM[1].x * u * b + cornersFloorM[2].x * u * v + cornersFloorM[3].x * a * v,
+            y: cornersFloorM[0].y * a * b + cornersFloorM[1].y * u * b + cornersFloorM[2].y * u * v + cornersFloorM[3].y * a * v,
           };
           
           if (offsetZ) {
@@ -495,8 +614,8 @@ export default function FloorRugCanvas({
 
           if (expand) {
             const c = {
-              x: (cornersFloor[0].x + cornersFloor[1].x + cornersFloor[2].x + cornersFloor[3].x) / 4,
-              y: (cornersFloor[0].y + cornersFloor[1].y + cornersFloor[2].y + cornersFloor[3].y) / 4,
+              x: (cornersFloorM[0].x + cornersFloorM[1].x + cornersFloorM[2].x + cornersFloorM[3].x) / 4,
+              y: (cornersFloorM[0].y + cornersFloorM[1].y + cornersFloorM[2].y + cornersFloorM[3].y) / 4,
             };
             p.x = c.x + (p.x - c.x) * (1 + expand);
             p.y = c.y + (p.y - c.y) * (1 + expand);
@@ -526,8 +645,8 @@ export default function FloorRugCanvas({
     };
 
     for (const rug of rugsRef.current) {
-      const corners = rugFloorCorners(rug);
-      const zNorm = Math.min(1, Math.max(0, rug.z / sizeRef.current.depthFt));
+      const corners = rugFloorCornersM(rug);
+      const zNorm = Math.min(1, Math.max(0, (rug.zM ?? (rug.z * FT_TO_M)) / (sizeRef.current.depthFt * FT_TO_M)));
       const shade = 1 - zNorm * 0.22;
       
       // Photorealistic Soft Contact Shadow with Continuous Gaussian Falloff
@@ -546,6 +665,22 @@ export default function FloorRugCanvas({
         gl.uniform1f(gl.getUniformLocation(shP, "u_sigma"), 0.085);
         gl.uniform1f(gl.getUniformLocation(shP, "u_maxAlpha"), 0.32);
         gl.uniform2f(gl.getUniformLocation(shP, "u_innerSize"), 0.88, 0.88);
+        gl.uniform4f(gl.getUniformLocation(shP, "u_layout"), layout.x, layout.y, layout.w, layout.h);
+        gl.uniform2f(gl.getUniformLocation(shP, "u_css"), cssW, cssH);
+        gl.uniform1f(gl.getUniformLocation(shP, "u_dpr"), dpr);
+        const horizonY = Math.min(floorRef.current.farLeft.y, floorRef.current.farRight.y);
+        gl.uniform1f(gl.getUniformLocation(shP, "u_horizonY"), horizonY);
+
+        const activeSupportUrl = floorSupportMaskUrlRef.current;
+        const supTex = activeSupportUrl ? texCache.current.get(activeSupportUrl) : null;
+        if (supTex) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, supTex);
+          gl.uniform1i(gl.getUniformLocation(shP, "u_floorSupport"), 0);
+          gl.uniform1f(gl.getUniformLocation(shP, "u_hasFloorSupport"), 1.0);
+        } else {
+          gl.uniform1f(gl.getUniformLocation(shP, "u_hasFloorSupport"), 0.0);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, shadowMesh.length / VERT_STRIDE);
       }
 
@@ -581,17 +716,21 @@ export default function FloorRugCanvas({
         if (scr.length === 4) {
           const cen = polygonCentroid(scr);
           const next = { x: cen.x, y: Math.max(...scr.map((p) => p.y)) + 14 };
-          const key = `${selectedRef.current}:${next.x.toFixed(1)}:${next.y.toFixed(1)}`;
-          if (lastTbRef.current !== key) {
-            lastTbRef.current = key;
-            onToolbarRef.current(next);
+          if (Number.isFinite(next.x) && Number.isFinite(next.y)) {
+            const key = `${selectedRef.current}:${next.x.toFixed(1)}:${next.y.toFixed(1)}`;
+            if (lastTbRef.current !== key) {
+              lastTbRef.current = key;
+              onToolbarRef.current(next);
+            }
           }
           const top = scr.reduce((a, p) => (p.y < a.y ? p : a), scr[0]);
           const rh = { x: top.x, y: top.y - 22 };
-          const rhKey = `${rh.x.toFixed(0)}:${rh.y.toFixed(0)}`;
-          if (lastRhRef.current !== rhKey) {
-            lastRhRef.current = rhKey;
-            setRotHandle(rh);
+          if (Number.isFinite(rh.x) && Number.isFinite(rh.y)) {
+            const rhKey = `${rh.x.toFixed(0)}:${rh.y.toFixed(0)}`;
+            if (lastRhRef.current !== rhKey) {
+              lastRhRef.current = rhKey;
+              setRotHandle(rh);
+            }
           }
         }
       }
@@ -691,6 +830,9 @@ export default function FloorRugCanvas({
         if (maskUrl) {
           await ensureTex(gl, maskUrl);
         }
+        if (floorSupportMaskUrl) {
+          await ensureTex(gl, floorSupportMaskUrl);
+        }
         for (const url of rugUrls.split("|")) {
           if (url) {
             await ensureTex(gl, url);
@@ -706,7 +848,7 @@ export default function FloorRugCanvas({
     return () => {
       cancelled = true;
     };
-  }, [roomSrc, floorPlateSrc, rugUrls, maskUrl, ensureTex, draw]);
+  }, [roomSrc, floorPlateSrc, rugUrls, maskUrl, floorSupportMaskUrl, ensureTex, draw]);
 
   useEffect(() => {
     occRef.current = occlusion;
@@ -732,7 +874,7 @@ export default function FloorRugCanvas({
 
   useEffect(() => {
     draw();
-  }, [floor, floorSize, rugs, selectedId, calibrating, showDebug, occlusionMaskUrl, draw]);
+  }, [floor, floorSize, rugs, selectedId, calibrating, showDebug, occlusionMaskUrl, floorSupportMaskUrl, draw]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -758,15 +900,29 @@ export default function FloorRugCanvas({
       const p = imageToCanvas(floorRef.current[k], layout);
       const dx = p.x - pt.x;
       const dy = p.y - pt.y;
-      if (dx * dx + dy * dy < 18 * 18) return k;
+      if (dx * dx + dy * dy < 22 * 22) return k;
     }
     return null;
   };
 
-  const hitRug = (floorPt: Vec2): PlacedRug | null => {
+  const hitCalibCorner = (pt: Vec2): number | null => {
+    if (!measuredCalibratingRef.current || !calibrationCornersRef.current) return null;
+    const layout = layoutRef.current;
+    if (!layout) return null;
+    const corners = calibrationCornersRef.current;
+    for (let i = 0; i < 4; i++) {
+      const p = imageToCanvas(corners[i], layout);
+      const dx = p.x - pt.x;
+      const dy = p.y - pt.y;
+      if (dx * dx + dy * dy < 26 * 26) return i;
+    }
+    return null;
+  };
+
+  const hitRug = (floorPtM: Vec2): PlacedRug | null => {
     for (let i = rugsRef.current.length - 1; i >= 0; i--) {
       const rug = rugsRef.current[i];
-      if (pointInPolygon(floorPt, rugFloorCorners(rug))) return rug;
+      if (pointInPolygon(floorPtM, rugFloorCornersM(rug))) return rug;
     }
     return null;
   };
@@ -774,26 +930,45 @@ export default function FloorRugCanvas({
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const pt = localPoint(e);
+
+    // 1. Measured floor reference calibration handles
+    const calIdx = hitCalibCorner(pt);
+    if (calIdx !== null) {
+      dragRef.current = { kind: "calib_corner", idx: calIdx };
+      return;
+    }
+
+    // 2. Room floor boundary handles
     const corner = hitCorner(pt);
     if (corner) {
       dragRef.current = { kind: "corner", key: corner };
       return;
     }
+
     const layout = layoutRef.current;
     if (toolRef.current !== "move" && layout) {
       const img = canvasToImage(pt, layout);
       onOccludeClickRef.current(img, toolRef.current === "under");
       return;
     }
-    const floorPt = unproject(pt);
-    if (!floorPt) {
+
+    // 3. Unproject into floor coordinates (metres)
+    const floorPtM = unproject(pt);
+    if (!floorPtM) {
       onSelectRef.current(null);
       return;
     }
-    const rug = hitRug(floorPt);
+    const rug = hitRug(floorPtM);
     if (rug) {
       onSelectRef.current(rug.instanceId);
-      dragRef.current = { kind: "rug", id: rug.instanceId, dx: rug.x - floorPt.x, dz: rug.z - floorPt.y };
+      const rxM = rug.xM ?? (rug.x * FT_TO_M);
+      const rzM = rug.zM ?? (rug.z * FT_TO_M);
+      dragRef.current = {
+        kind: "rug",
+        id: rug.instanceId,
+        dxM: rxM - floorPtM.x,
+        dzM: rzM - floorPtM.y,
+      };
     } else {
       onSelectRef.current(null);
       dragRef.current = null;
@@ -806,14 +981,16 @@ export default function FloorRugCanvas({
     const rug = rugsRef.current.find((r) => r.instanceId === selectedRef.current);
     if (!rug) return;
     const pt = localPoint(e);
-    const floorPt = unproject(pt);
-    if (!floorPt) return;
+    const floorPtM = unproject(pt);
+    if (!floorPtM) return;
+    const rxM = rug.xM ?? (rug.x * FT_TO_M);
+    const rzM = rug.zM ?? (rug.z * FT_TO_M);
     dragRef.current = {
       kind: "rotate",
       id: rug.instanceId,
-      cx: rug.x,
-      cz: rug.z,
-      start: Math.atan2(floorPt.y - rug.z, floorPt.x - rug.x),
+      cx: rxM,
+      cz: rzM,
+      start: Math.atan2(floorPtM.y - rzM, floorPtM.x - rxM),
       base: rug.rot,
     };
   };
@@ -822,6 +999,18 @@ export default function FloorRugCanvas({
     const drag = dragRef.current;
     if (!drag) return;
     const pt = localPoint(e);
+
+    if (drag.kind === "calib_corner") {
+      const layout = layoutRef.current;
+      if (!layout) return;
+      const img = canvasToImage(pt, layout);
+      onCalibrationCornerChangeRef.current?.(drag.idx, {
+        x: Math.min(1, Math.max(0, img.x)),
+        y: Math.min(1, Math.max(0, img.y)),
+      });
+      return;
+    }
+
     if (drag.kind === "corner") {
       const layout = layoutRef.current;
       if (!layout) return;
@@ -829,25 +1018,31 @@ export default function FloorRugCanvas({
       onFloorChangeRef.current({ ...floorRef.current, [drag.key]: { x: img.x, y: img.y } });
       return;
     }
-    const floorPt = unproject(pt);
-    if (!floorPt) return;
+
+    const floorPtM = unproject(pt);
+    if (!floorPtM) return;
+
     if (drag.kind === "rotate") {
-      const ang = Math.atan2(floorPt.y - drag.cz, floorPt.x - drag.cx);
+      const ang = Math.atan2(floorPtM.y - drag.cz, floorPtM.x - drag.cx);
       const rot = drag.base + (ang - drag.start);
       onRugsChangeRef.current(
         rugsRef.current.map((r) => (r.instanceId === drag.id ? { ...r, rot } : r))
       );
     } else if (drag.kind === "rug") {
       onRugsChangeRef.current(
-        rugsRef.current.map((r) =>
-          r.instanceId === drag.id
-            ? {
-                ...r,
-                x: Math.min(sizeRef.current.widthFt - 0.3, Math.max(0.3, floorPt.x + drag.dx)),
-                z: Math.min(sizeRef.current.depthFt - 0.3, Math.max(0.3, floorPt.y + drag.dz)),
-              }
-            : r
-        )
+        rugsRef.current.map((r) => {
+          if (r.instanceId !== drag.id) return r;
+          // Roomvo-grade free dragging: allow moving partially or completely beyond wall boundaries
+          const nextXM = floorPtM.x + drag.dxM;
+          const nextZM = floorPtM.y + drag.dzM;
+          return {
+            ...r,
+            xM: nextXM,
+            zM: nextZM,
+            x: nextXM * M_TO_FT,
+            z: nextZM * M_TO_FT,
+          };
+        })
       );
     }
   };
@@ -891,10 +1086,40 @@ export default function FloorRugCanvas({
       {calibrating && layout && handles.map((h) => (
         <div
           key={h.key}
-          className="absolute z-20 w-4 h-4 -ml-2 -mt-2 rounded-full bg-white border-2 border-[#7A0C13] pointer-events-none"
+          className="absolute z-20 w-4 h-4 -ml-2 -mt-2 rounded-full bg-white border-2 border-[#7A0C13] pointer-events-none shadow-md"
           style={{ left: h.x, top: h.y }}
         />
       ))}
+      {measuredCalibrating && calibrationCorners && layout && (() => {
+        const pts = calibrationCorners.map((c) => imageToCanvas(c, layout));
+        const polyPoints = pts.map((p) => `${p.x},${p.y}`).join(" ");
+        return (
+          <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
+            <polygon
+              points={polyPoints}
+              fill="rgba(245, 158, 11, 0.18)"
+              stroke="#f59e0b"
+              strokeWidth="2.5"
+              strokeDasharray="6 4"
+            />
+            {pts.map((p, idx) => (
+              <g key={idx} transform={`translate(${p.x}, ${p.y})`}>
+                <circle r="14" fill="#f59e0b" stroke="#ffffff" strokeWidth="2.5" className="filter drop-shadow" />
+                <text
+                  textAnchor="middle"
+                  dy="4.5"
+                  fill="#000000"
+                  fontSize="12"
+                  fontWeight="bold"
+                  fontFamily="sans-serif"
+                >
+                  {idx + 1}
+                </text>
+              </g>
+            ))}
+          </svg>
+        );
+      })()}
       {showDebug && debugOverlayUrl && layout && (
         <img
           src={debugOverlayUrl}
@@ -909,11 +1134,11 @@ export default function FloorRugCanvas({
           }}
         />
       )}
-      {rotHandle && selectedId && tool === "move" && !calibrating && (
+      {rotHandle && selectedId && tool === "move" && !calibrating && !measuredCalibrating && (
         <button
           type="button"
           aria-label="Rotate rug"
-          className="absolute z-20 w-7 h-7 -ml-3.5 -mt-3.5 rounded-full bg-white text-black flex items-center justify-center border border-black/20 cursor-grab active:cursor-grabbing"
+          className="absolute z-20 w-7 h-7 -ml-3.5 -mt-3.5 rounded-full bg-white text-black flex items-center justify-center border border-black/20 cursor-grab active:cursor-grabbing shadow-lg"
           style={{ left: rotHandle.x, top: rotHandle.y }}
           onPointerDown={beginRotate}
           onPointerMove={onPointerMove}
