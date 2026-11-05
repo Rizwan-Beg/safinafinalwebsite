@@ -67,7 +67,8 @@ def health_check():
 @app.post("/api/analyze-room")
 async def analyze_room_endpoint(
     request: Request,
-    room_image: UploadFile = File(...)
+    room_image: UploadFile = File(...),
+    inpaint_existing_rug: bool = Form(False)
 ):
     """
     AI Room Analysis endpoint for System A (Interactive Room Visualizer).
@@ -77,7 +78,7 @@ async def analyze_room_endpoint(
     try:
         from room_analyzer import analyze_room_image
         content = await room_image.read()
-        analysis = analyze_room_image(content, str(request.base_url))
+        analysis = analyze_room_image(content, str(request.base_url), inpaint_existing_rug=inpaint_existing_rug)
         return JSONResponse(analysis)
     except Exception as e:
         import traceback

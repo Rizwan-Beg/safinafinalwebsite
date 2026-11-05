@@ -69,7 +69,8 @@ uniform float u_dpr;
 
 void main() {
   vec4 c = texture2D(u_tex, v_uv);
-  if (c.a < 0.1) discard;
+  float outAlpha = clamp(c.a * u_alpha, 0.0, 1.0);
+  if (outAlpha < 0.01) discard;
 
   vec2 cssPt = vec2(gl_FragCoord.x, u_css.y * u_dpr - gl_FragCoord.y) / u_dpr;
   vec2 ruv = (cssPt - u_layout.xy) / u_layout.zw;
@@ -79,12 +80,12 @@ void main() {
   // Extract room luminance for natural ambient lighting
   float lum = dot(room, vec3(0.299, 0.587, 0.114));
 
-  // Ground the rug with subtle room luminance without blending floor colors into the rug
-  float lightFactor = mix(1.0, clamp(0.85 + lum * 0.30, 0.88, 1.12), u_lightMix * 0.35);
+  // Ground the rug with subtle room luminance without washing out or distorting rug colors
+  float lightFactor = mix(1.0, clamp(0.86 + lum * 0.28, 0.88, 1.12), u_lightMix * 0.30);
   vec3 lit = c.rgb * lightFactor * u_shade;
 
-  // 100% solid, fully opaque rug surface preserving source alpha for fringe borders
-  gl_FragColor = vec4(lit, c.a);
+  // Preserve source texture alpha and user configured opacity with antialiased borders
+  gl_FragColor = vec4(lit, outAlpha);
 }
 `;
 
@@ -96,13 +97,22 @@ uniform float u_maxAlpha;
 uniform vec2 u_innerSize;
 
 void main() {
+  // Continuous distance to rug perimeter
   vec2 p = abs(v_uv * 2.0 - 1.0);
   vec2 d = max(p - u_innerSize, vec2(0.0));
   float dist = length(d);
+
+  // Smooth Gaussian falloff outwards from rug perimeter
   float falloff = exp(-(dist * dist) / (2.0 * u_sigma * u_sigma));
-  float alpha = u_maxAlpha * clamp(falloff, 0.0, 1.0);
+  
+  // Tight contact crevice grounding directly along the edge
+  float edgeDist = abs(max(p.x - u_innerSize.x, p.y - u_innerSize.y));
+  float contact = exp(-edgeDist * 40.0) * 0.22;
+
+  float alpha = clamp(falloff * u_maxAlpha + contact, 0.0, 0.45);
   if (alpha < 0.005) discard;
-  gl_FragColor = vec4(0.01, 0.01, 0.01, alpha);
+  
+  gl_FragColor = vec4(0.02, 0.02, 0.03, alpha);
 }
 `;
 
@@ -228,6 +238,7 @@ export default function FloorRugCanvas({
   const sizeRef = useRef(floorSize);
   const selectedRef = useRef(selectedId);
   const calRef = useRef(calibrating);
+  const showDebugRef = useRef(showDebug);
   const toolRef = useRef(tool);
   const roomSrcRef = useRef(roomSrc);
   const floorPlateSrcRef = useRef(floorPlateSrc);
@@ -250,6 +261,7 @@ export default function FloorRugCanvas({
     sizeRef.current = floorSize;
     selectedRef.current = selectedId;
     calRef.current = calibrating;
+    showDebugRef.current = showDebug;
     toolRef.current = tool;
     occRef.current = occlusion;
     occMaskUrlRef.current = occlusionMaskUrl;
@@ -450,11 +462,15 @@ export default function FloorRugCanvas({
       if (!lines.length) return;
       upload(new Float32Array(lines));
       bindSolid();
-      const alpha = calRef.current ? 0.28 : 0.08;
+      const alpha = calRef.current ? 0.35 : 0.20;
       gl.uniform4f(gl.getUniformLocation(solP, "u_color"), 1, 1, 1, alpha);
       gl.drawArrays(gl.LINES, 0, lines.length / 4);
     };
-    pushGrid();
+
+    // Customer viewing: hide grid completely. Only show during floor calibration or developer debug.
+    if ((calRef.current || showDebugRef.current) && H) {
+      pushGrid();
+    }
 
     const tessellate = (cornersFloor: Vec2[], expand = 0, offsetZ = 0) => {
       if (!H) return null;
@@ -516,7 +532,7 @@ export default function FloorRugCanvas({
       
       // Photorealistic Soft Contact Shadow with Continuous Gaussian Falloff
       const shP = shadowProg.current;
-      const shadowMesh = tessellate(corners, 0.045, 0.025);
+      const shadowMesh = tessellate(corners, 0.065, 0.020);
       if (shadowMesh && shP) {
         upload(shadowMesh);
         gl.useProgram(shP);
@@ -527,9 +543,9 @@ export default function FloorRugCanvas({
         gl.vertexAttribPointer(aPosSh, 2, gl.FLOAT, false, 16, 0);
         gl.enableVertexAttribArray(aUvSh);
         gl.vertexAttribPointer(aUvSh, 2, gl.FLOAT, false, 16, 8);
-        gl.uniform1f(gl.getUniformLocation(shP, "u_sigma"), 0.12);
-        gl.uniform1f(gl.getUniformLocation(shP, "u_maxAlpha"), 0.38);
-        gl.uniform2f(gl.getUniformLocation(shP, "u_innerSize"), 0.90, 0.90);
+        gl.uniform1f(gl.getUniformLocation(shP, "u_sigma"), 0.085);
+        gl.uniform1f(gl.getUniformLocation(shP, "u_maxAlpha"), 0.32);
+        gl.uniform2f(gl.getUniformLocation(shP, "u_innerSize"), 0.88, 0.88);
         gl.drawArrays(gl.TRIANGLES, 0, shadowMesh.length / VERT_STRIDE);
       }
 
@@ -716,7 +732,7 @@ export default function FloorRugCanvas({
 
   useEffect(() => {
     draw();
-  }, [floor, floorSize, rugs, selectedId, calibrating, occlusionMaskUrl, draw]);
+  }, [floor, floorSize, rugs, selectedId, calibrating, showDebug, occlusionMaskUrl, draw]);
 
   useEffect(() => {
     const wrap = wrapRef.current;

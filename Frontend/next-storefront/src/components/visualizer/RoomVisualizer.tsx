@@ -180,7 +180,7 @@ export default function RoomVisualizer() {
   const [debugOverlayUrl, setDebugOverlayUrl] = useState<string | null>(null);
   const [cleanFloorUrl, setCleanFloorUrl] = useState<string | null>(null);
   const [hasExistingRug, setHasExistingRug] = useState<boolean>(false);
-  const [replaceExistingRug, setReplaceExistingRug] = useState<boolean>(true);
+  const [replaceExistingRug, setReplaceExistingRug] = useState<boolean>(false); // Direct overlay is default
   const [suggestedPlacement, setSuggestedPlacement] = useState<{ x: number; z: number } | null>(null);
   const [showDebug, setShowDebug] = useState(false);
   const [roomType, setRoomType] = useState<string>("Living Room");
@@ -319,12 +319,10 @@ export default function RoomVisualizer() {
       } else {
         setCleanFloorUrl(null);
       }
-      if (data.detected_furniture?.has_existing_rug && data.clean_floor_url) {
-        setHasExistingRug(true);
-        setReplaceExistingRug(true);
-      } else {
-        setHasExistingRug(false);
-      }
+      const rugDetected = !!(data.existing_rug?.detected || data.detected_furniture?.has_existing_rug);
+      setHasExistingRug(rugDetected);
+      // Direct overlay is default commercial behavior: place selected rug directly over existing floor/rug
+      setReplaceExistingRug(false);
       if (data.room_type) {
         const readableType = data.room_type
           .split("_")
@@ -489,7 +487,7 @@ export default function RoomVisualizer() {
     setDebugOverlayUrl(null);
     setCleanFloorUrl(null);
     setHasExistingRug(false);
-    setReplaceExistingRug(true);
+    setReplaceExistingRug(false); // Direct overlay default
     setSuggestedPlacement(null);
     setOcclusion(null);
     setAnalysisStatus("idle");
@@ -761,18 +759,24 @@ export default function RoomVisualizer() {
             </label>
             {hasExistingRug && (
               <div className="pt-2 mt-2 border-t border-white/10">
-                <label className="flex items-center gap-2 text-[10px] text-white/70 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={replaceExistingRug}
-                    onChange={(e) => setReplaceExistingRug(e.target.checked)}
-                    className="rounded bg-white/10 border-white/20 text-[#a82028] focus:ring-0"
-                  />
-                  <span>Replace existing rug on floor</span>
-                </label>
-                <p className="text-[9px] text-white/30 ml-4.5 mt-0.5">
-                  Restores clean floor underneath your new rug
-                </p>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[9px] uppercase tracking-wider text-emerald-400 font-medium flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Existing Rug Aligned
+                  </span>
+                  <span className="text-[8px] text-white/40">Direct Overlay</span>
+                </div>
+                {cleanFloorUrl && (
+                  <label className="flex items-center gap-2 text-[10px] text-white/70 cursor-pointer select-none mt-1">
+                    <input
+                      type="checkbox"
+                      checked={replaceExistingRug}
+                      onChange={(e) => setReplaceExistingRug(e.target.checked)}
+                      className="rounded bg-white/10 border-white/20 text-[#a82028] focus:ring-0"
+                    />
+                    <span>Remove old rug underneath (Inpaint)</span>
+                  </label>
+                )}
               </div>
             )}
             {maskBusy && <p className="text-[9px] text-white/30 mt-1">Detecting furniture…</p>}

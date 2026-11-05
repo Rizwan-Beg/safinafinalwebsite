@@ -75,12 +75,13 @@ export async function POST(req: NextRequest) {
     }
 
     const filename = file.name || "room.jpg";
+    const inpaintExisting = formData.get("inpaint_existing_rug") === "true" ? "true" : "false";
     const candidateEndpoints = [
       process.env.VISUALIZER_API_URL ? `${process.env.VISUALIZER_API_URL.replace(/\/$/, "")}/api/analyze-room` : null,
-      "http://localhost:8000/api/analyze-room",
+      "http://127.0.0.1:8002/api/analyze-room",
       "http://localhost:8002/api/analyze-room",
       "http://127.0.0.1:8000/api/analyze-room",
-      "http://127.0.0.1:8002/api/analyze-room",
+      "http://localhost:8000/api/analyze-room",
     ].filter(Boolean) as string[];
 
     let analysis: any = null;
@@ -90,6 +91,7 @@ export async function POST(req: NextRequest) {
       try {
         const upstreamForm = new FormData();
         upstreamForm.append("room_image", file, filename);
+        upstreamForm.append("inpaint_existing_rug", inpaintExisting);
 
         const upstreamRes = await fetch(endpoint, {
           method: "POST",
