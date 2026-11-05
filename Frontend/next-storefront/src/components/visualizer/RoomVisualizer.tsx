@@ -181,6 +181,7 @@ export default function RoomVisualizer() {
   const [cleanFloorUrl, setCleanFloorUrl] = useState<string | null>(null);
   const [hasExistingRug, setHasExistingRug] = useState<boolean>(false);
   const [replaceExistingRug, setReplaceExistingRug] = useState<boolean>(true);
+  const [suggestedPlacement, setSuggestedPlacement] = useState<{ x: number; z: number } | null>(null);
   const [showDebug, setShowDebug] = useState(false);
   const [roomType, setRoomType] = useState<string>("Living Room");
   const [placementReason, setPlacementReason] = useState<string>("AI spatial floor analysis active.");
@@ -234,19 +235,6 @@ export default function RoomVisualizer() {
     if (!room || step !== "canvas") return;
     let cancelled = false;
     roomImgRef.current = null;
-    
-    // Reset room-specific visualizer state when switching rooms
-    const timer = setTimeout(() => {
-      if (!cancelled) {
-        setOcclusion(null);
-        setCleanFloorUrl(null);
-        setHasExistingRug(false);
-        setReplaceExistingRug(true);
-        setAiOcclusionUrl(null);
-        setDebugOverlayUrl(null);
-        setOccludeClicks([]);
-      }
-    }, 0);
 
     loadRoomImage(room.src).then((img) => {
       if (cancelled) return;
@@ -260,7 +248,6 @@ export default function RoomVisualizer() {
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room, step]);
@@ -351,6 +338,7 @@ export default function RoomVisualizer() {
 
       // Preserve actual user-selected rug; never replace it with a default product
       if (data.suggested_placement) {
+        setSuggestedPlacement(data.suggested_placement);
         const { x, z } = data.suggested_placement;
         const currentFloorSize = data.floor_size || floorSize;
         setRugs((prev) => {
@@ -426,8 +414,8 @@ export default function RoomVisualizer() {
           img: imgUrl,
           w: size.w,
           h: size.h,
-          x: floorSize.widthFt / 2,
-          z: floorSize.depthFt * 0.32,
+          x: suggestedPlacement ? suggestedPlacement.x : floorSize.widthFt / 2,
+          z: suggestedPlacement ? suggestedPlacement.z : floorSize.depthFt * 0.45,
           rot: 0,
         },
         floorSize
@@ -436,7 +424,7 @@ export default function RoomVisualizer() {
       setSelectedId(rug.instanceId);
       toast.success(`${name} — ${size.w}×${size.h} ft on the floor`, T);
     },
-    [floorSize]
+    [floorSize, suggestedPlacement]
   );
 
   useEffect(() => {
@@ -499,6 +487,10 @@ export default function RoomVisualizer() {
     // Clear previous room's AI mask, debug overlay, and analysis state
     setAiOcclusionUrl(null);
     setDebugOverlayUrl(null);
+    setCleanFloorUrl(null);
+    setHasExistingRug(false);
+    setReplaceExistingRug(true);
+    setSuggestedPlacement(null);
     setOcclusion(null);
     setAnalysisStatus("idle");
     setAnalysisError(null);

@@ -223,45 +223,38 @@ def analyze_room_image(image_bytes: bytes, base_url: str = "http://localhost:800
             furn_mask[labels == label] = 255
 
     # Furniture leg, pedestal, and base ground-support recovery:
-    # In interior scenes, furniture stands firmly on the floor plane.
-    # Where SegFormer smudges slender legs, dark casters, or wooden pedestals into the rug class,
-    # we recover solid support columns by finding the physical ground contact shadow line.
+    # SegFormer accurately identifies tabletop and upper furniture bodies.
+    # For columns where furniture already extends downward into the ground support zone,
+    # we complete the solid support down through contiguous furniture pixels.
+    # Overhangs and open space under tables are strictly preserved with zero false stripes.
     gray = cv2.cvtColor(img_cv, cv2.COLOR_BGR2GRAY)
-    ground_y_search_start = int(max(0.60 * orig_h, horizon_y * orig_h * 0.82))
+    ground_y_threshold = int(0.78 * orig_h)
 
-    for label in range(1, num_labels):
-        area = stats[label, cv2.CC_STAT_AREA]
-        if area < 150:
+    for x in range(orig_w):
+        col_pts = np.where(furn_mask[:, x] > 120)[0]
+        if len(col_pts) == 0:
             continue
-        fx0 = stats[label, cv2.CC_STAT_LEFT]
-        fx1 = fx0 + stats[label, cv2.CC_STAT_WIDTH]
-        fy0 = stats[label, cv2.CC_STAT_TOP]
-        fy1 = fy0 + stats[label, cv2.CC_STAT_HEIGHT]
+        col_max_y = col_pts.max()
+        # Only extend downward if this column ALREADY has a leg or pedestal reaching down
+        if col_max_y < ground_y_threshold or col_max_y >= int(0.89 * orig_h):
+            continue
 
-        if fy1 >= ground_y_search_start and (fy0 / orig_h) < 0.85:
-            # Span columns across the furniture footprint
-            span_x0 = max(0, int(fx0 + (fx1 - fx0) * 0.05))
-            span_x1 = min(orig_w, int(fx1 - (fx1 - fx0) * 0.05))
-            for x in range(span_x0, span_x1):
-                col_pts = np.where(labels[:, x] == label)[0]
-                top_body_y = col_pts.max() if len(col_pts) > 0 else fy0
-                if top_body_y >= orig_h - 15:
-                    continue
+        ref_col = gray[col_max_y, x]
+        for y in range(col_max_y + 1, min(orig_h - 5, int(0.90 * orig_h))):
+            g = gray[y, x]
+            # Stop if color jumps to light floor/rug (luminance jump)
+            if g > 135 or g > ref_col + 45:
+                break
+            furn_mask[y, x] = 255
 
-                search_y0 = max(top_body_y + 1, int(0.80 * orig_h))
-                search_y1 = min(orig_h - 10, int(0.93 * orig_h))
-                if search_y1 <= search_y0 + 5:
-                    continue
-
-                strip = gray[search_y0:search_y1, x]
-                if len(strip) > 0:
-                    min_rel_y = int(np.argmin(strip))
-                    contact_y = search_y0 + min_rel_y
-                    furn_mask[top_body_y:contact_y + 1, x] = 255
-
-    # Morphological closing to keep slender legs and wheel casters connected
-    kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    # Morphological closing and contour hole filling to keep furniture solid without stripes
+    kernel_close = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
     furn_clean = cv2.morphologyEx(furn_mask, cv2.MORPH_CLOSE, kernel_close)
+
+    # Fill internal holes inside furniture silhouettes
+    contours, _ = cv2.findContours(furn_clean, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+    for cnt in contours:
+        cv2.drawContours(furn_clean, [cnt], -1, 255, -1)
 
     # Save occlusion mask as crisp, solid PNG (255 = foreground furniture, 0 = floor)
     mask_id = uuid.uuid4().hex
@@ -273,9 +266,11 @@ def analyze_room_image(image_bytes: bytes, base_url: str = "http://localhost:800
     clean_floor_filename = None
     if has_existing_rug:
         rug_mask_raw = (seg == CLASS_RUG).astype(np.uint8) * 255
-        # Dilate slightly to catch fringes, borders, and seam transitions
-        kernel_rug = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
-        rug_dilated = cv2.dilate(rug_mask_raw, kernel_rug, iterations=2)
+        # Connect rug patches across the existing rug footprint
+        kernel_rug_close = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 15))
+        rug_closed = cv2.morphologyEx(rug_mask_raw, cv2.MORPH_CLOSE, kernel_rug_close)
+        kernel_rug = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
+        rug_dilated = cv2.dilate(rug_closed, kernel_rug, iterations=2)
         # Protect all foreground furniture, legs, and pedestals
         inpaint_mask = cv2.bitwise_and(rug_dilated, cv2.bitwise_not(furn_clean))
 
@@ -286,7 +281,16 @@ def analyze_room_image(image_bytes: bytes, base_url: str = "http://localhost:800
             cv2.imwrite(clean_floor_path, clean_bgr, [cv2.IMWRITE_JPEG_QUALITY, 94])
 
     # 5. Intelligent Rug Placement Calculation
-    if room_type == "dining_room":
+    if has_existing_rug and rug_pixel_count > 0:
+        ry_indices, rx_indices = np.where((seg == CLASS_RUG) > 0)
+        center_u = float(rx_indices.mean() / orig_w)
+        center_v = float(ry_indices.mean() / orig_h)
+        norm_v = max(0.0, min(1.0, (center_v - horizon_y) / (near_y - horizon_y + 1e-6)))
+        rug_x = est_width_ft * center_u
+        rug_z = est_depth_ft * (1.0 - norm_v * 0.90)
+        rug_w, rug_h = 8.0, 10.0
+        placement_reason = "Aligned directly with existing rug placement under room furniture."
+    elif room_type == "dining_room":
         dining_mask = np.isin(seg, [CLASS_TABLE, CLASS_CHAIR]).astype(np.uint8)
         dy_indices, dx_indices = np.where(dining_mask > 0)
         if len(dy_indices):

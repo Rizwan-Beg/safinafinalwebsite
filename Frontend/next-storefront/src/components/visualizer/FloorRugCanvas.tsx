@@ -584,7 +584,7 @@ export default function FloorRugCanvas({
     const activeMaskUrl = occMaskUrlRef.current;
     // Prefer native high-resolution AI mask texture directly when available to avoid downsample blur
     const mask = (activeMaskUrl ? texCache.current.get(activeMaskUrl) : null) || maskTex.current;
-    const roomTex2 = texCache.current.get(roomSrcRef.current);
+    const roomTex2 = floorPlateTex || texCache.current.get(roomSrcRef.current);
     if (mask && roomTex2 && (activeMaskUrl || occRef.current)) {
       const tl = pxToClip(layout.x, layout.y, cssW, cssH);
       const tr = pxToClip(layout.x + layout.w, layout.y, cssW, cssH);
