@@ -235,9 +235,17 @@ export default function RoomVisualizer() {
     let cancelled = false;
     roomImgRef.current = null;
     
-    // Clear occlusion when room changes
+    // Reset room-specific visualizer state when switching rooms
     const timer = setTimeout(() => {
-      if (!cancelled) setOcclusion(null);
+      if (!cancelled) {
+        setOcclusion(null);
+        setCleanFloorUrl(null);
+        setHasExistingRug(false);
+        setReplaceExistingRug(true);
+        setAiOcclusionUrl(null);
+        setDebugOverlayUrl(null);
+        setOccludeClicks([]);
+      }
     }, 0);
 
     loadRoomImage(room.src).then((img) => {
@@ -245,6 +253,10 @@ export default function RoomVisualizer() {
       roomImgRef.current = img;
       rebuildMask(floor, occludeClicks, autoOcclude, aiOcclusionUrl);
     }).catch(console.error);
+
+    if (room && analysisStatus === "idle") {
+      triggerRoomAnalysis(room.src, room.name);
+    }
 
     return () => {
       cancelled = true;
@@ -317,8 +329,10 @@ export default function RoomVisualizer() {
       }
       if (data.clean_floor_url) {
         setCleanFloorUrl(data.clean_floor_url);
+      } else {
+        setCleanFloorUrl(null);
       }
-      if (data.detected_furniture?.has_existing_rug) {
+      if (data.detected_furniture?.has_existing_rug && data.clean_floor_url) {
         setHasExistingRug(true);
         setReplaceExistingRug(true);
       } else {

@@ -75,29 +75,35 @@ export async function POST(req: NextRequest) {
     }
 
     const filename = file.name || "room.jpg";
-    const visualizerUrl = process.env.VISUALIZER_API_URL || "http://localhost:8000";
-    const endpoint = `${visualizerUrl.replace(/\/$/, "")}/api/analyze-room`;
+    const candidateEndpoints = [
+      process.env.VISUALIZER_API_URL ? `${process.env.VISUALIZER_API_URL.replace(/\/$/, "")}/api/analyze-room` : null,
+      "http://localhost:8000/api/analyze-room",
+      "http://localhost:8002/api/analyze-room",
+      "http://127.0.0.1:8000/api/analyze-room",
+      "http://127.0.0.1:8002/api/analyze-room",
+    ].filter(Boolean) as string[];
 
     let analysis: any = null;
 
     // 1. Try forwarding to FastAPI visualizer service first
-    try {
-      const upstreamForm = new FormData();
-      upstreamForm.append("room_image", file, filename);
+    for (const endpoint of candidateEndpoints) {
+      try {
+        const upstreamForm = new FormData();
+        upstreamForm.append("room_image", file, filename);
 
-      const upstreamRes = await fetch(endpoint, {
-        method: "POST",
-        body: upstreamForm,
-        signal: AbortSignal.timeout(35000), // 35s timeout for AI inference
-      });
+        const upstreamRes = await fetch(endpoint, {
+          method: "POST",
+          body: upstreamForm,
+          signal: AbortSignal.timeout(35000), // 35s timeout for AI inference
+        });
 
-      if (upstreamRes.ok) {
-        analysis = await upstreamRes.json();
-      } else {
-        console.warn(`Upstream FastAPI returned status ${upstreamRes.status}, falling back to local runner`);
+        if (upstreamRes.ok) {
+          analysis = await upstreamRes.json();
+          break;
+        }
+      } catch {
+        // Try next candidate endpoint
       }
-    } catch (networkErr: unknown) {
-      console.warn("FastAPI visualizer service unreachable, falling back to local CLI execution:", networkErr);
     }
 
     // 2. Resilient fallback to local Python CLI runner if upstream was unreachable
@@ -106,13 +112,17 @@ export async function POST(req: NextRequest) {
         analysis = await runLocalCliAnalysis(file, filename);
       } catch (cliErr: unknown) {
         console.error("Local visualizer CLI runner failed:", cliErr);
-        return NextResponse.json(
-          {
-            error: "The AI visualizer service is currently unavailable. Please verify the backend service is running.",
-          },
-          { status: 503 }
-        );
       }
+    }
+
+    // Defensive check: ensure analysis is a valid object before property access
+    if (!analysis || typeof analysis !== "object") {
+      return NextResponse.json(
+        {
+          error: "The AI visualizer service is currently unavailable. Please verify the backend service is running.",
+        },
+        { status: 503 }
+      );
     }
 
     // Securely rewrite image URLs to use the same-origin proxy

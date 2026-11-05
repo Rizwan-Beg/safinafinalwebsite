@@ -17,28 +17,35 @@ export async function GET(
     const contentType = filename.endsWith(".png") ? "image/png" : "image/jpeg";
 
     // 1. Attempt to fetch from upstream FastAPI visualizer service if configured
-    const visualizerUrl = process.env.VISUALIZER_API_URL || "http://localhost:8000";
-    const upstreamUrl = `${visualizerUrl.replace(/\/$/, "")}/images/${filename}`;
+    const candidateUrls = [
+      process.env.VISUALIZER_API_URL ? `${process.env.VISUALIZER_API_URL.replace(/\/$/, "")}/images/${filename}` : null,
+      `http://localhost:8000/images/${filename}`,
+      `http://localhost:8002/images/${filename}`,
+      `http://127.0.0.1:8000/images/${filename}`,
+      `http://127.0.0.1:8002/images/${filename}`,
+    ].filter(Boolean) as string[];
 
-    try {
-      const res = await fetch(upstreamUrl, {
-        signal: AbortSignal.timeout(3000),
-        cache: "no-store",
-      });
-
-      if (res.ok) {
-        const upstreamContentType = res.headers.get("content-type") || contentType;
-        const arrayBuffer = await res.arrayBuffer();
-        return new NextResponse(arrayBuffer, {
-          status: 200,
-          headers: {
-            "Content-Type": upstreamContentType,
-            "Cache-Control": "public, max-age=3600, immutable",
-          },
+    for (const upstreamUrl of candidateUrls) {
+      try {
+        const res = await fetch(upstreamUrl, {
+          signal: AbortSignal.timeout(3000),
+          cache: "no-store",
         });
+
+        if (res.ok) {
+          const upstreamContentType = res.headers.get("content-type") || contentType;
+          const arrayBuffer = await res.arrayBuffer();
+          return new NextResponse(arrayBuffer, {
+            status: 200,
+            headers: {
+              "Content-Type": upstreamContentType,
+              "Cache-Control": "public, max-age=3600, immutable",
+            },
+          });
+        }
+      } catch {
+        // Try next upstream URL
       }
-    } catch {
-      // Upstream service unreachable or timed out; fall through to local filesystem fallback
     }
 
     // 2. Resilient local filesystem fallback for development or shared volumes

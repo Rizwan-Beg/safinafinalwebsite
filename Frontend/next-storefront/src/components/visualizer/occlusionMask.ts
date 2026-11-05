@@ -144,27 +144,9 @@ function dilate(src: Uint8Array, w: number, h: number, r: number) {
 }
 
 function toImageData(bin: Uint8Array, w: number, h: number): ImageData {
-  const soft = new Float32Array(w * h);
-  const k = 2;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let s = 0, n = 0;
-      for (let dy = -k; dy <= k; dy++) {
-        const yy = y + dy;
-        if (yy < 0 || yy >= h) continue;
-        for (let dx = -k; dx <= k; dx++) {
-          const xx = x + dx;
-          if (xx < 0 || xx >= w) continue;
-          s += bin[yy * w + xx];
-          n++;
-        }
-      }
-      soft[y * w + x] = s / n;
-    }
-  }
   const data = new Uint8ClampedArray(w * h * 4);
   for (let i = 0; i < w * h; i++) {
-    const a = Math.round(clamp(soft[i] * 1.15, 0, 1) * 255);
+    const a = bin[i] ? 255 : 0;
     data[i * 4] = a;
     data[i * 4 + 1] = a;
     data[i * 4 + 2] = a;

@@ -60,6 +60,10 @@ app.mount("/images", StaticFiles(directory=OUTPUT_DIR), name="images")
 def root():
     return {"message": "Safina Carpets Rug Visualizer API is running. Use POST /place-rug/ or POST /api/analyze-room."}
 
+@app.get("/health")
+def health_check():
+    return {"status": "healthy", "service": "safina-visualizer"}
+
 @app.post("/api/analyze-room")
 async def analyze_room_endpoint(
     request: Request,

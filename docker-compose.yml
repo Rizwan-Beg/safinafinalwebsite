@@ -95,6 +95,12 @@ services:
       - visualizer_images:/app/generated_images
     env_file:
       - ./Backend/visualizer/.env
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
 volumes:
   postgres_data:

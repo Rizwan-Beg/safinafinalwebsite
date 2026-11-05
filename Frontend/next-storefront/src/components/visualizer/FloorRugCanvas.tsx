@@ -80,11 +80,29 @@ void main() {
   float lum = dot(room, vec3(0.299, 0.587, 0.114));
 
   // Ground the rug with subtle room luminance without blending floor colors into the rug
-  float lightFactor = mix(1.0, clamp(0.78 + lum * 0.44, 0.80, 1.15), u_lightMix * 0.35);
+  float lightFactor = mix(1.0, clamp(0.85 + lum * 0.30, 0.88, 1.12), u_lightMix * 0.35);
   vec3 lit = c.rgb * lightFactor * u_shade;
 
-  // Fully opaque, 100% solid handmade rug surface (no washed-out bleed-through)
-  gl_FragColor = vec4(lit, 1.0);
+  // 100% solid, fully opaque rug surface preserving source alpha for fringe borders
+  gl_FragColor = vec4(lit, c.a);
+}
+`;
+
+const FS_SHADOW = `
+precision mediump float;
+varying vec2 v_uv;
+uniform float u_sigma;
+uniform float u_maxAlpha;
+uniform vec2 u_innerSize;
+
+void main() {
+  vec2 p = abs(v_uv * 2.0 - 1.0);
+  vec2 d = max(p - u_innerSize, vec2(0.0));
+  float dist = length(d);
+  float falloff = exp(-(dist * dist) / (2.0 * u_sigma * u_sigma));
+  float alpha = u_maxAlpha * clamp(falloff, 0.0, 1.0);
+  if (alpha < 0.005) discard;
+  gl_FragColor = vec4(0.01, 0.01, 0.01, alpha);
 }
 `;
 
@@ -95,8 +113,12 @@ uniform sampler2D u_room;
 uniform sampler2D u_mask;
 void main() {
   float m = texture2D(u_mask, v_uv).r;
+  if (m < 0.10) discard;
   vec3 room = texture2D(u_room, v_uv).rgb;
-  gl_FragColor = vec4(room, m);
+  // Solid foreground furniture: alpha is 1.0 inside furniture silhouette,
+  // with tight antialiasing transition to avoid transparency ghosting.
+  float alpha = smoothstep(0.10, 0.45, m);
+  gl_FragColor = vec4(room, alpha);
 }
 `;
 
@@ -187,6 +209,7 @@ export default function FloorRugCanvas({
   const roomProg = useRef<WebGLProgram | null>(null);
   const solidProg = useRef<WebGLProgram | null>(null);
   const occProg = useRef<WebGLProgram | null>(null);
+  const shadowProg = useRef<WebGLProgram | null>(null);
   const bufRef = useRef<WebGLBuffer | null>(null);
   const maskTex = useRef<WebGLTexture | null>(null);
   const texCache = useRef<Map<string, WebGLTexture>>(new Map());
@@ -491,32 +514,23 @@ export default function FloorRugCanvas({
       const zNorm = Math.min(1, Math.max(0, rug.z / sizeRef.current.depthFt));
       const shade = 1 - zNorm * 0.22;
       
-      // Photorealistic 3-Tier Soft Contact Shadow & Ambient Occlusion
-      // Tier 1: Deep core contact AO (tight under rug perimeter, grounds physical carpet pile)
-      const coreShadow = tessellate(corners, 0.008, 0.012);
-      if (coreShadow) {
-        upload(coreShadow);
-        bindSolid();
-        gl.uniform4f(gl.getUniformLocation(solP, "u_color"), 0.01, 0.01, 0.01, 0.35);
-        gl.drawArrays(gl.TRIANGLES, 0, coreShadow.length / VERT_STRIDE);
-      }
-
-      // Tier 2: Medium penumbra shadow (soft directional falloff)
-      const penumbraShadow = tessellate(corners, 0.022, 0.028);
-      if (penumbraShadow) {
-        upload(penumbraShadow);
-        bindSolid();
-        gl.uniform4f(gl.getUniformLocation(solP, "u_color"), 0.01, 0.01, 0.01, 0.18);
-        gl.drawArrays(gl.TRIANGLES, 0, penumbraShadow.length / VERT_STRIDE);
-      }
-
-      // Tier 3: Soft ambient feather (feathered edge blur)
-      const featherShadow = tessellate(corners, 0.045, 0.048);
-      if (featherShadow) {
-        upload(featherShadow);
-        bindSolid();
-        gl.uniform4f(gl.getUniformLocation(solP, "u_color"), 0.02, 0.02, 0.02, 0.08);
-        gl.drawArrays(gl.TRIANGLES, 0, featherShadow.length / VERT_STRIDE);
+      // Photorealistic Soft Contact Shadow with Continuous Gaussian Falloff
+      const shP = shadowProg.current;
+      const shadowMesh = tessellate(corners, 0.045, 0.025);
+      if (shadowMesh && shP) {
+        upload(shadowMesh);
+        gl.useProgram(shP);
+        const aPosSh = gl.getAttribLocation(shP, "a_pos");
+        const aUvSh = gl.getAttribLocation(shP, "a_uv");
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(aPosSh);
+        gl.vertexAttribPointer(aPosSh, 2, gl.FLOAT, false, 16, 0);
+        gl.enableVertexAttribArray(aUvSh);
+        gl.vertexAttribPointer(aUvSh, 2, gl.FLOAT, false, 16, 8);
+        gl.uniform1f(gl.getUniformLocation(shP, "u_sigma"), 0.12);
+        gl.uniform1f(gl.getUniformLocation(shP, "u_maxAlpha"), 0.38);
+        gl.uniform2f(gl.getUniformLocation(shP, "u_innerSize"), 0.90, 0.90);
+        gl.drawArrays(gl.TRIANGLES, 0, shadowMesh.length / VERT_STRIDE);
       }
 
       const mesh = tessellate(corners);
@@ -568,7 +582,8 @@ export default function FloorRugCanvas({
     }
 
     const activeMaskUrl = occMaskUrlRef.current;
-    const mask = maskTex.current || (activeMaskUrl ? texCache.current.get(activeMaskUrl) : null);
+    // Prefer native high-resolution AI mask texture directly when available to avoid downsample blur
+    const mask = (activeMaskUrl ? texCache.current.get(activeMaskUrl) : null) || maskTex.current;
     const roomTex2 = texCache.current.get(roomSrcRef.current);
     if (mask && roomTex2 && (activeMaskUrl || occRef.current)) {
       const tl = pxToClip(layout.x, layout.y, cssW, cssH);
@@ -623,6 +638,7 @@ export default function FloorRugCanvas({
     roomProg.current = program(gl, FS_ROOM);
     solidProg.current = program(gl, FS_SOLID);
     occProg.current = program(gl, FS_OCCLUDE);
+    shadowProg.current = program(gl, FS_SHADOW);
     bufRef.current = gl.createBuffer();
     onReadyCanvasRef.current(canvas);
     
