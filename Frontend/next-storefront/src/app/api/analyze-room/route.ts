@@ -41,8 +41,8 @@ async function runLocalCliAnalysis(file: Blob, originalName: string) {
 
   try {
     const { stdout } = await execFileAsync("python3", [scriptPath, tmpFilePath], {
-      maxBuffer: 15 * 1024 * 1024,
-      timeout: 45000,
+      maxBuffer: 25 * 1024 * 1024,
+      timeout: 120000,
     });
 
     const lines = stdout.trim().split("\n");
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
         const upstreamRes = await fetch(endpoint, {
           method: "POST",
           body: upstreamForm,
-          signal: AbortSignal.timeout(35000), // 35s timeout for AI inference
+          signal: AbortSignal.timeout(90000), // 90s timeout for deep AI vision models (OneFormer + SAM)
         });
 
         if (upstreamRes.ok) {

@@ -33,7 +33,8 @@ import os
 # Define allowed origins
 allowed_origins = [
     "http://localhost:8090", 
-    "http://localhost:3000"
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
 ]
 
 # Add Vercel domain from environment variables if it exists
