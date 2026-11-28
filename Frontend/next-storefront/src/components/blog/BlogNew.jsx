@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, ChevronRight, Search } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
@@ -20,7 +21,7 @@ const DEFAULT_POSTS = [
     category: "Heritage",
     author: "Rizwan Beg",
     date: "May 15, 2026",
-    image: "https://images.unsplash.com/photo-1594026112284-02bb6f3352fe?q=80&w=1000&auto=format&fit=crop",
+    image: "/images/about-heritage.jpg",
     isFeatured: true,
     isPublished: true
   },
@@ -33,7 +34,7 @@ const DEFAULT_POSTS = [
     category: "Sustainability",
     author: "Safina Design Team",
     date: "May 10, 2026",
-    image: "https://images.unsplash.com/photo-1575313021311-bd3079410b6e?q=80&w=1000&auto=format&fit=crop",
+    image: "/images/blog-dyes.jpg",
     isFeatured: false,
     isPublished: true
   },
@@ -46,7 +47,7 @@ const DEFAULT_POSTS = [
     category: "Design",
     author: "Master Weaver",
     date: "May 05, 2026",
-    image: "https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?q=80&w=1000&auto=format&fit=crop",
+    image: "/images/blog-interior.jpg",
     isFeatured: false,
     isPublished: true
   },
@@ -57,9 +58,9 @@ const DEFAULT_POSTS = [
     excerpt: "Understanding the technical precision required to create a carpet that lasts for generations. It's more than weaving; it's engineering.",
     content: "A high-density hand-knotted carpet contains up to 400 knots per square inch...",
     category: "Craft",
-    author: "Elena Rossi",
+    author: "Safina Atelier",
     date: "April 28, 2026",
-    image: "https://images.unsplash.com/photo-1615529182904-14819c35db37?q=80&w=1000&auto=format&fit=crop",
+    image: "/images/blog-care.jpg",
     isFeatured: false,
     isPublished: true
   }
@@ -100,24 +101,24 @@ const BlogHero = () => {
   }, []);
 
   return (
-    <section ref={containerRef} className="relative h-[85vh] w-full overflow-hidden flex items-center justify-center bg-black">
-      <div ref={bgRef} className="absolute inset-0 w-full h-[115%] -top-[10%] opacity-70">
+    <section ref={containerRef} className="relative h-[68svh] min-h-[460px] max-h-[760px] w-full overflow-hidden flex items-center justify-center bg-black">
+      <div ref={bgRef} className="absolute inset-0 w-full h-[115%] -top-[10%] opacity-65">
         <img
-          src="https://images.unsplash.com/photo-1600166898405-da9535204843?q=80&w=2000&auto=format&fit=crop"
+          src="/images/hero-bg.jpg"
           alt="Safina Journal"
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/80" />
       </div>
 
       <div className="relative z-10 text-center px-6 max-w-5xl" ref={titleRef}>
-        <span className="font-body text-white/60 text-[10px] md:text-xs uppercase tracking-[0.8em] block mb-6">Established 1985 — The Journal</span>
-        <h1 className="font-serif text-white text-6xl md:text-[8rem] tracking-tight leading-[0.9] mb-10">
+        <span className="font-body text-white/70 text-[10px] md:text-xs uppercase tracking-[0.5em] md:tracking-[0.8em] block mb-6">Established 1970 — The Journal</span>
+        <h1 className="font-serif text-white text-5xl sm:text-6xl md:text-[7.5rem] tracking-tight leading-[0.92] mb-8">
           Threads of <br /> <span className="italic font-light">Heritage</span>
         </h1>
-        <div className="flex flex-col items-center gap-6">
-          <div className="w-px h-16 bg-gradient-to-b from-white/50 to-transparent" />
-          <p className="font-body text-white/80 text-sm md:text-lg max-w-xl mx-auto leading-relaxed tracking-wide font-light">
+        <div className="flex flex-col items-center gap-5">
+          <div className="w-px h-12 md:h-16 bg-gradient-to-b from-white/50 to-transparent" />
+          <p className="font-body text-white/85 text-sm md:text-lg max-w-xl mx-auto leading-relaxed tracking-wide font-light">
             An editorial exploration of craftsmanship, culture, and the art of the handmade.
           </p>
         </div>
@@ -150,23 +151,27 @@ const FeaturedPost = ({ post }) => {
   if (!post) return null;
 
   return (
-    <section ref={postRef} className="relative py-20 px-6 md:px-12 max-w-[1400px] mx-auto">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <div className="lg:col-span-7 relative group overflow-hidden rounded-[2rem]">
+    <section ref={postRef} className="relative py-14 md:py-20 px-5 sm:px-8 lg:px-12 max-w-[1400px] mx-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-[7fr_5fr] gap-8 lg:gap-12 items-center">
+        <div className="relative group overflow-hidden rounded-2xl min-w-0">
           <div className="aspect-[16/9] overflow-hidden">
             <img 
-              src={post.image} 
+              src={sanitizeBlogImage(post.image)} 
               alt={post.title} 
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = "/images/blog-dyes.jpg";
+              }}
               className="w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-105"
             />
           </div>
-          <div className="absolute top-8 left-8">
-            <span className="bg-black/40 backdrop-blur-xl text-white border border-white/20 px-6 py-2 rounded-full font-body text-[10px] uppercase tracking-widest">
-              Editor's Choice
+          <div className="absolute top-6 left-6">
+            <span className="bg-black/50 backdrop-blur-xl text-white border border-white/20 px-5 py-2 rounded-full font-body text-[10px] uppercase tracking-widest">
+              Editor&apos;s Choice
             </span>
           </div>
         </div>
-        <div className="lg:col-span-5 space-y-8 lg:pl-8">
+        <div className="space-y-6 lg:pl-4 min-w-0">
           <div className="space-y-4">
             <span className="text-[#860a0c] font-body text-xs uppercase tracking-widest font-semibold">{post.category}</span>
             <h2 className="font-serif text-3xl md:text-5xl text-gray-900 leading-tight">
@@ -193,40 +198,36 @@ const FeaturedPost = ({ post }) => {
   );
 };
 
+const BROKEN_BLOG_URLS = [
+  "photo-1575313021311-bd3079410b6e",
+  "photo-1598300042247-d088f8ab3a91",
+];
+
+const sanitizeBlogImage = (url) => {
+  if (!url || typeof url !== "string") return "/images/blog-dyes.jpg";
+  if (BROKEN_BLOG_URLS.some((bad) => url.includes(bad))) {
+    return "/images/blog-dyes.jpg";
+  }
+  return url;
+};
+
 const BlogCard = ({ post }) => {
-  const cardRef = useRef(null);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      if (cardRef.current) {
-        gsap.fromTo(cardRef.current,
-          { y: 40, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.9,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: cardRef.current,
-              start: 'top 90%',
-              toggleActions: 'play none none none'
-            }
-          }
-        );
-      }
-    }, cardRef);
-    return () => ctx.revert();
-  }, [post]);
-
   return (
     <motion.div
-      ref={cardRef}
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: "some" }}
+      transition={{ duration: 0.5, ease: "easeOut" }}
       className="group cursor-pointer flex flex-col h-full"
     >
       <div className="relative aspect-[4/3] md:aspect-[3/4] overflow-hidden rounded-[2rem] mb-6 bg-gray-100">
         <img
-          src={post.image}
+          src={sanitizeBlogImage(post.image)}
           alt={post.title}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = "/images/blog-dyes.jpg";
+          }}
           className="w-full h-full object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-110"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
@@ -267,7 +268,7 @@ const BlogNew = () => {
       .then((res) => res.json())
       .then((data) => {
         if (data?.blogs && data.blogs.length > 0) {
-          setPosts(data.blogs);
+          setPosts(data.blogs.map((b) => ({ ...b, image: sanitizeBlogImage(b.image) })));
         }
       })
       .catch((err) => {
@@ -288,24 +289,52 @@ const BlogNew = () => {
 
   const featuredPost = filteredPosts.find((p) => p.isFeatured) || filteredPosts[0];
   const gridPosts = filteredPosts.filter((p) => p.id !== featuredPost?.id);
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
+
+  const handleNewsletterSubmit = async (e) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim() || subscribing) return;
+    setSubscribing(true);
+    try {
+      const medusaUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
+      const res = await fetch(`${medusaUrl}/store/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
+        },
+        body: JSON.stringify({ type: "newsletter", email: newsletterEmail.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Unable to subscribe.");
+      setNewsletterEmail("");
+      toast.success("Subscribed to The Safina Journal.");
+    } catch (err) {
+      toast.error(err?.message || "Subscription failed. Please try again.");
+    } finally {
+      setSubscribing(false);
+    }
+  };
 
   const categories = ["All", "Heritage", "Design", "Sustainability", "Craft"];
 
   return (
-    <main className="bg-white min-h-screen pb-32">
+    <div className="bg-white min-h-screen pb-32">
       <BlogHero />
       
-      {/* Editorial Filter & Search Bar */}
-      <div className="sticky top-20 z-40 bg-white/90 backdrop-blur-xl border-y border-gray-100 mb-16 shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 md:px-12 py-5 flex flex-wrap items-center justify-between gap-6">
-          <div className="flex items-center gap-8 md:gap-12 flex-wrap">
-            <span className="font-body text-[10px] uppercase tracking-widest text-gray-400 font-medium">Filter By</span>
-            <div className="flex flex-wrap gap-4 md:gap-8">
+      {/* Editorial Filter & Search Bar — Flush beneath the sticky 64px inner header */}
+      <div className="sticky top-16 z-30 bg-white border-y border-black/[0.08] mb-12 md:mb-16 shadow-xs">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 sm:gap-8 overflow-x-auto no-scrollbar">
+            <span className="font-body text-[10px] uppercase tracking-widest text-gray-400 font-medium whitespace-nowrap">Filter By</span>
+            <div className="flex items-center gap-5 sm:gap-7 whitespace-nowrap">
               {categories.map((cat) => (
                 <button 
                   key={cat} 
+                  type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`font-body text-xs uppercase tracking-widest transition-colors relative py-1 ${
+                  className={`font-body text-xs uppercase tracking-widest transition-colors relative py-1 cursor-pointer ${
                     selectedCategory === cat ? "text-[#860a0c] font-semibold" : "text-gray-600 hover:text-gray-900"
                   }`}
                 >
@@ -318,14 +347,15 @@ const BlogNew = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 border-l border-gray-200 pl-6 w-full md:w-auto">
-            <Search size={16} className="text-gray-400" />
+          <div className="flex items-center gap-3 border-t md:border-t-0 md:border-l border-gray-200 pt-3 md:pt-0 md:pl-6 w-full md:w-auto">
+            <Search size={15} className="text-gray-400 shrink-0" />
             <input 
               type="text" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="SEARCH STORIES..." 
-              className="bg-transparent border-none outline-none font-body text-xs uppercase tracking-widest w-48 placeholder:text-gray-400 text-gray-800"
+              aria-label="Search journal stories"
+              className="bg-transparent border-none outline-none font-body text-xs uppercase tracking-widest w-full md:w-48 placeholder:text-gray-400 text-gray-800"
             />
           </div>
         </div>
@@ -356,20 +386,27 @@ const BlogNew = () => {
             <p className="font-body text-gray-500 text-base md:text-lg leading-relaxed font-light">
               Curated stories on art, heritage, and luxury craftsmanship, delivered monthly.
             </p>
-            <form onSubmit={(e) => e.preventDefault()} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto pt-4">
+            <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto pt-4">
               <input 
                 type="email" 
+                required
+                value={newsletterEmail}
+                onChange={(e) => setNewsletterEmail(e.target.value)}
                 placeholder="YOUR EMAIL ADDRESS" 
                 className="flex-grow bg-gray-50 border border-gray-200 px-6 py-4 rounded-full font-body text-xs uppercase tracking-widest outline-none focus:border-[#860a0c]"
               />
-              <button className="bg-[#860a0c] text-white px-8 py-4 rounded-full font-body text-xs uppercase tracking-[0.2em] hover:bg-red-900 transition-all duration-300">
-                Subscribe
+              <button
+                type="submit"
+                disabled={subscribing}
+                className="bg-[#860a0c] text-white px-8 py-4 rounded-full font-body text-xs uppercase tracking-[0.2em] hover:bg-red-900 transition-all duration-300 disabled:opacity-60 cursor-pointer"
+              >
+                {subscribing ? "Joining..." : "Subscribe"}
               </button>
             </form>
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 };
 

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Full Extension Dining Rug -->
+  <rect x="70" y="55" width="460" height="340" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- 3 Chairs Top -->
+  <g stroke="#181818" stroke-width="3" fill="#ffffff">
+    <rect x="172" y="95" width="56" height="44" rx="6"/>
+    <rect x="172" y="95" width="56" height="10" rx="3"/>
+    <rect x="272" y="95" width="56" height="44" rx="6"/>
+    <rect x="272" y="95" width="56" height="10" rx="3"/>
+    <rect x="372" y="95" width="56" height="44" rx="6"/>
+    <rect x="372" y="95" width="56" height="10" rx="3"/>
+    <!-- 3 Chairs Bottom -->
+    <rect x="172" y="311" width="56" height="44" rx="6"/>
+    <rect x="172" y="345" width="56" height="10" rx="3"/>
+    <rect x="272" y="311" width="56" height="44" rx="6"/>
+    <rect x="272" y="345" width="56" height="10" rx="3"/>
+    <rect x="372" y="311" width="56" height="44" rx="6"/>
+    <rect x="372" y="345" width="56" height="10" rx="3"/>
+    <!-- Left & Right End Chairs -->
+    <rect x="106" y="197" width="44" height="56" rx="6"/>
+    <rect x="106" y="197" width="10" height="56" rx="3"/>
+    <rect x="450" y="197" width="44" height="56" rx="6"/>
+    <rect x="484" y="197" width="10" height="56" rx="3"/>
+    <!-- Dining Table -->
+    <rect x="160" y="148" width="280" height="154" rx="8" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  </g>
+</svg>
+

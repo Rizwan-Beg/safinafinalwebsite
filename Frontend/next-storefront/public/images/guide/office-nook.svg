@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Reading Nook Rug -->
+  <rect x="150" y="95" width="300" height="260" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Lounge Armchair -->
+  <g transform="rotate(-15 250 185)">
+    <rect x="195" y="130" width="110" height="105" rx="10" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+    <rect x="195" y="130" width="110" height="24" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+    <rect x="195" y="130" width="20" height="105" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+    <rect x="285" y="130" width="20" height="105" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  </g>
+  <!-- Ottoman -->
+  <g transform="rotate(-15 305 280)">
+    <rect x="265" y="255" width="80" height="55" rx="8" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  </g>
+  <!-- Round Side Table -->
+  <circle cx="385" cy="175" r="34" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Floor Lamp -->
+  <circle cx="165" cy="120" r="18" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+</svg>
+

@@ -3,13 +3,20 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import fs from "fs";
 import path from "path";
-import os from "os";
 import crypto from "crypto";
 
 const execFileAsync = promisify(execFile);
 
-async function runLocalCliAnalysis(buffer: Buffer, originalName: string) {
-  // In production Docker container, Python is not present; only use CLI in development environments
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+
+async function runLocalCliAnalysis(buffer: Buffer, safeExt: string) {
   if (process.env.NODE_ENV === "production") {
     return null;
   }
@@ -33,17 +40,19 @@ async function runLocalCliAnalysis(buffer: Buffer, originalName: string) {
   }
 
   const tmpId = crypto.randomUUID();
-  const ext = path.extname(originalName) || ".jpg";
   const uploadDir = path.resolve(path.dirname(scriptPath), "generated_images");
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
   }
-  const tmpFilePath = path.join(uploadDir, `room_upload_${tmpId}${ext}`);
+  const tmpFilePath = path.join(uploadDir, `room_upload_${tmpId}${safeExt}`);
 
   await fs.promises.writeFile(tmpFilePath, buffer);
 
+  const venvPython = path.resolve(path.dirname(scriptPath), "venv/bin/python3");
+  const pythonBin = fs.existsSync(venvPython) ? venvPython : "python3";
+
   try {
-    const { stdout } = await execFileAsync("python3", [scriptPath, tmpFilePath], {
+    const { stdout } = await execFileAsync(pythonBin, [scriptPath, tmpFilePath], {
       maxBuffer: 25 * 1024 * 1024,
       timeout: 120000,
     });
@@ -62,19 +71,24 @@ async function runLocalCliAnalysis(buffer: Buffer, originalName: string) {
     }
     return JSON.parse(jsonLine);
   } finally {
-    try {
-      await fs.promises.unlink(tmpFilePath);
-    } catch {
-      // ignore tmp cleanup error
-    }
+    await fs.promises.unlink(tmpFilePath).catch(() => null);
   }
+}
+
+function rewriteVisualizerImageUrl(rawUrl: unknown): unknown {
+  if (typeof rawUrl !== "string") return rawUrl;
+  const parts = rawUrl.split("/");
+  const file = parts[parts.length - 1];
+  if (/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(file)) {
+    return `/api/visualizer-images/${file}`;
+  }
+  return rawUrl;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-    
-    // Safely reject arbitrary filesystem paths
+
     if (formData.has("room_path")) {
       return NextResponse.json(
         { error: "Direct room_path is disabled for security. Please upload a room_image." },
@@ -87,99 +101,87 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No room image provided" }, { status: 400 });
     }
 
-    const filename = file.name || "room.jpg";
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: "Room image exceeds 15 MB upload limit" },
+        { status: 413 }
+      );
+    }
+
+    const rawMime = (file.type || "").toLowerCase();
+    const rawExt = path.extname(file.name || "room.jpg").toLowerCase();
+    if (rawMime && !ALLOWED_MIME_TYPES.has(rawMime)) {
+      return NextResponse.json(
+        { error: "Unsupported file type. Please upload a JPEG, PNG, or WebP image." },
+        { status: 415 }
+      );
+    }
+    const safeExt = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
+    const safeFilename = `room${safeExt}`;
+
     const fileBuffer = Buffer.from(await file.arrayBuffer());
     if (fileBuffer.length === 0) {
       return NextResponse.json({ error: "Room image buffer is empty" }, { status: 400 });
     }
+
     const inpaintExisting = formData.get("inpaint_existing_rug") === "true" ? "true" : "false";
-    const candidateEndpoints = [
-      process.env.VISUALIZER_API_URL ? `${process.env.VISUALIZER_API_URL.replace(/\/$/, "")}/api/analyze-room` : null,
-      "http://127.0.0.1:8000/api/analyze-room",
-    ].filter(Boolean) as string[];
+    const configuredUrl = process.env.VISUALIZER_API_URL?.replace(/\/$/, "");
+    const candidateEndpoints = configuredUrl
+      ? [`${configuredUrl}/api/analyze-room`]
+      : process.env.NODE_ENV !== "production"
+      ? ["http://127.0.0.1:8000/api/analyze-room"]
+      : [];
 
     let analysis: any = null;
 
-    // 1. Try forwarding to FastAPI visualizer service first
     for (const endpoint of candidateEndpoints) {
       try {
         const upstreamForm = new FormData();
-        const blob = new Blob([fileBuffer], { type: file.type || "image/jpeg" });
-        upstreamForm.append("room_image", blob, filename);
+        const blob = new Blob([fileBuffer], { type: rawMime || "image/jpeg" });
+        upstreamForm.append("room_image", blob, safeFilename);
         upstreamForm.append("inpaint_existing_rug", inpaintExisting);
 
         const upstreamRes = await fetch(endpoint, {
           method: "POST",
           body: upstreamForm,
-          signal: AbortSignal.timeout(60000), // 60s timeout
+          signal: AbortSignal.timeout(90000),
         });
 
         if (upstreamRes.ok) {
           analysis = await upstreamRes.json();
           break;
         }
-      } catch {
-        // Upstream port unavailable or network restricted; silently fallback to CLI
+        console.warn(`Visualizer upstream returned HTTP ${upstreamRes.status} at ${endpoint}`);
+      } catch (upstreamErr) {
+        console.warn(`Visualizer upstream request failed at ${endpoint}:`, upstreamErr);
       }
     }
 
-    // 2. Resilient fallback to local Python CLI runner if upstream was unreachable
     if (!analysis) {
       try {
-        analysis = await runLocalCliAnalysis(fileBuffer, filename);
-      } catch (cliErr: unknown) {
+        analysis = await runLocalCliAnalysis(fileBuffer, safeExt);
+      } catch (cliErr) {
         console.error("Local visualizer CLI runner failed:", cliErr);
       }
     }
 
-    // Defensive check: ensure analysis is a valid object before property access
     if (!analysis || typeof analysis !== "object") {
       return NextResponse.json(
         {
-          error: "The AI visualizer service is currently unavailable. Please verify the backend service is running.",
+          error: "The AI visualizer service is currently unavailable. Please try again shortly.",
         },
         { status: 503 }
       );
     }
 
-    // Securely rewrite image URLs to use the same-origin proxy
-    // /images/mask_xxx.png -> /api/visualizer-images/mask_xxx.png
-    if (typeof analysis.occlusion_mask_url === "string") {
-      const parts = analysis.occlusion_mask_url.split("/");
-      const maskFilename = parts[parts.length - 1];
-      if (/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(maskFilename)) {
-        analysis.occlusion_mask_url = `/api/visualizer-images/${maskFilename}`;
-      }
-    }
-
-    if (typeof analysis.floor_support_mask_url === "string") {
-      const parts = analysis.floor_support_mask_url.split("/");
-      const supportFilename = parts[parts.length - 1];
-      if (/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(supportFilename)) {
-        analysis.floor_support_mask_url = `/api/visualizer-images/${supportFilename}`;
-      }
-    }
-
-    if (typeof analysis.debug_overlay_url === "string") {
-      const parts = analysis.debug_overlay_url.split("/");
-      const debugFilename = parts[parts.length - 1];
-      if (/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(debugFilename)) {
-        analysis.debug_overlay_url = `/api/visualizer-images/${debugFilename}`;
-      }
-    }
-
-    if (typeof analysis.clean_floor_url === "string") {
-      const parts = analysis.clean_floor_url.split("/");
-      const cleanFilename = parts[parts.length - 1];
-      if (/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(cleanFilename)) {
-        analysis.clean_floor_url = `/api/visualizer-images/${cleanFilename}`;
-      }
-    }
+    analysis.occlusion_mask_url = rewriteVisualizerImageUrl(analysis.occlusion_mask_url);
+    analysis.floor_support_mask_url = rewriteVisualizerImageUrl(analysis.floor_support_mask_url);
+    analysis.debug_overlay_url = rewriteVisualizerImageUrl(analysis.debug_overlay_url);
+    analysis.clean_floor_url = rewriteVisualizerImageUrl(analysis.clean_floor_url);
 
     return NextResponse.json(analysis);
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Analysis request failed";
+  } catch (err) {
     console.error("Room analysis route error:", err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Analysis request failed" }, { status: 500 });
   }
 }

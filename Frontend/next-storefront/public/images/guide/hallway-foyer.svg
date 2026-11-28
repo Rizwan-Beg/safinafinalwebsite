@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Foyer Walls -->
+  <rect x="70" y="45" width="460" height="360" stroke="#181818" stroke-width="5" fill="none"/>
+  <!-- Console Table at Top Wall -->
+  <rect x="200" y="48" width="200" height="42" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Centered Foyer Rug -->
+  <circle cx="300" cy="235" r="122" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Round Center Table -->
+  <circle cx="300" cy="235" r="38" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Entry Door Clearance at Bottom -->
+  <line x1="240" y1="405" x2="360" y2="405" stroke="#ffffff" stroke-width="7"/>
+  <path d="M 240 405 L 240 355 A 50 50 0 0 1 290 405" stroke="#181818" stroke-width="2" stroke-dasharray="4 4"/>
+</svg>
+

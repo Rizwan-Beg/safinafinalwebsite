@@ -24,6 +24,8 @@ const AppointmentPage = () => {
   const [selectedTime, setSelectedTime] = useState("");
 
   const [formData, setFormData] = useState({
+    name: "",
+    email: "",
     date: "",
     phone: "",
     guests: "",
@@ -32,6 +34,10 @@ const AppointmentPage = () => {
     purchasingFor: [],
     notes: "",
   });
+
+  const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+    .toISOString()
+    .split("T")[0];
 
   const HELP_OPTIONS = [
     "Rug buying assistance",
@@ -65,11 +71,10 @@ const AppointmentPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!user) {
-      toast.error("Please log in to book an appointment.");
-      return;
-    }
-    if (!formData.date || !selectedTime || !formData.phone || !formData.city) {
+    const customerName = user?.name || formData.name.trim();
+    const customerEmail = user?.email || formData.email.trim();
+
+    if (!customerName || !customerEmail || !formData.date || !selectedTime || !formData.phone || !formData.city) {
       toast.error("Please fill in all required fields.");
       return;
     }
@@ -93,24 +98,25 @@ Additional Notes: ${formData.notes || "None"}
             process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
         },
         body: JSON.stringify({
-          customer_name: user.name || "Customer",
-          email: user.email || "",
-          phone: formData.phone,
+          customer_name: customerName,
+          email: customerEmail,
+          phone: formData.phone.trim(),
           date: formData.date,
           time: selectedTime,
           notes: structuredNotes,
         }),
       });
 
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
         setIsSubmitted(true);
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
-        throw new Error("Failed to book appointment.");
+        throw new Error(data.error || "Failed to book appointment.");
       }
     } catch (error) {
       console.error(error);
-      toast.error("Failed to book appointment. Please try again.");
+      toast.error(error?.message || "Failed to book appointment. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -176,60 +182,11 @@ Additional Notes: ${formData.notes || "None"}
     );
   }
 
-  /* ─── Not Logged In ─── */
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-[#faf8f5]">
-        <div className="pt-28 pb-12 min-h-[260px] bg-gradient-to-br from-[#7A0C13] via-[#9a1a22] to-[#5a080e] relative overflow-hidden flex items-center justify-center">
-          <div className="absolute inset-0 opacity-10"
-            style={{
-              backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.4'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-            }}
-          />
-          <div className="relative z-10 flex items-center justify-center">
-            <h1 className="text-4xl sm:text-5xl font-serif text-white tracking-wide">
-              Virtual Consultation
-            </h1>
-          </div>
-        </div>
-
-        <div className="max-w-lg mx-auto px-6 -mt-16 relative z-10 pb-24">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="bg-white shadow-xl border border-[#e5e7eb] p-12 text-center"
-          >
-            <div className="mx-auto w-16 h-16 rounded-full bg-[#F5E1E3] flex items-center justify-center mb-6">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7A0C13" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-            </div>
-            <h2 className="text-2xl font-serif text-[#171717] mb-3">
-              Members Exclusive
-            </h2>
-            <p className="text-[#696969] font-light leading-relaxed mb-8">
-              Please sign in to schedule a private consultation with our carpet
-              experts.
-            </p>
-            <button
-              onClick={() => router.push("/login")}
-              className="bg-[#7A0C13] text-white px-10 py-4 text-xs tracking-[0.2em] uppercase font-sans hover:bg-[#171717] transition-colors w-full"
-            >
-              Sign In
-            </button>
-          </motion.div>
-        </div>
-      </div>
-    );
-  }
-
-  /* ─── Main Booking Form ─── */
+  /* ─── Main Booking Form (open to both guests & logged-in clients) ─── */
   return (
     <div className="min-h-screen bg-[#faf8f5]">
       {/* Hero header */}
-      <div className="pt-32 sm:pt-36 pb-16 min-h-[340px] bg-gradient-to-br from-[#7A0C13] via-[#9a1a22] to-[#5a080e] relative overflow-hidden flex flex-col items-center justify-center">
+      <div className="pt-14 sm:pt-16 pb-16 min-h-[280px] bg-gradient-to-br from-[#7A0C13] via-[#9a1a22] to-[#5a080e] relative overflow-hidden flex flex-col items-center justify-center">
         <div className="absolute inset-0 opacity-10"
           style={{
             backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.4'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
@@ -259,21 +216,55 @@ Additional Notes: ${formData.notes || "None"}
           transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
           className="bg-white shadow-xl border border-[#e5e7eb]"
         >
-          {/* User greeting strip */}
-          <div className="border-b border-[#e5e7eb] px-8 sm:px-12 py-5 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-[#F5E1E3] flex items-center justify-center text-[#7A0C13] font-serif text-lg">
-              {user.name?.charAt(0)?.toUpperCase() || "C"}
+          {user && (
+            <div className="border-b border-[#e5e7eb] px-8 sm:px-12 py-5 flex items-center gap-4">
+              <div className="w-10 h-10 rounded-full bg-[#F5E1E3] flex items-center justify-center text-[#7A0C13] font-serif text-lg">
+                {user.name?.charAt(0)?.toUpperCase() || "C"}
+              </div>
+              <div>
+                <p className="text-sm text-[#171717] font-medium">
+                  Welcome back, {user.name}
+                </p>
+                <p className="text-xs text-[#696969] font-light">{user.email}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm text-[#171717] font-medium">
-                Welcome back, {user.name}
-              </p>
-              <p className="text-xs text-[#696969] font-light">{user.email}</p>
-            </div>
-          </div>
+          )}
 
           {/* Form body */}
           <form onSubmit={handleSubmit} className="p-8 sm:p-12 space-y-10">
+            {!user && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div className="space-y-3">
+                  <label className="text-xs uppercase tracking-[0.2em] text-[#696969] font-sans block">
+                    Full Name <span className="text-[#7A0C13]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleInputChange}
+                    placeholder="Your full name"
+                    className="w-full bg-[#faf8f5] border border-[#e5e7eb] px-5 py-4 text-[#171717] text-sm focus:outline-none focus:border-[#7A0C13] focus:ring-1 focus:ring-[#7A0C13]/20 transition-all"
+                    required
+                  />
+                </div>
+                <div className="space-y-3">
+                  <label className="text-xs uppercase tracking-[0.2em] text-[#696969] font-sans block">
+                    Email Address <span className="text-[#7A0C13]">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleInputChange}
+                    placeholder="you@example.com"
+                    className="w-full bg-[#faf8f5] border border-[#e5e7eb] px-5 py-4 text-[#171717] text-sm focus:outline-none focus:border-[#7A0C13] focus:ring-1 focus:ring-[#7A0C13]/20 transition-all"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Date picker */}
             <div className="space-y-3">
               <label className="text-xs uppercase tracking-[0.2em] text-[#696969] font-sans flex items-center gap-2">
@@ -288,7 +279,7 @@ Additional Notes: ${formData.notes || "None"}
               <input
                 type="date"
                 name="date"
-                min={new Date().toISOString().split("T")[0]}
+                min={localToday}
                 value={formData.date}
                 onChange={handleInputChange}
                 className="w-full bg-[#faf8f5] border border-[#e5e7eb] px-5 py-4 text-[#171717] text-sm focus:outline-none focus:border-[#7A0C13] focus:ring-1 focus:ring-[#7A0C13]/20 transition-all"
@@ -361,20 +352,15 @@ Additional Notes: ${formData.notes || "None"}
                 </svg>
                 Contact Number <span className="text-[#7A0C13]">*</span>
               </label>
-              <div className="flex">
-                <span className="inline-flex items-center px-4 bg-[#e5e7eb] text-[#696969] text-sm border border-r-0 border-[#e5e7eb]">
-                  +91
-                </span>
-                <input
-                  type="tel"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleInputChange}
-                  placeholder="XXXXX XXXXX"
-                  className="w-full bg-[#faf8f5] border border-[#e5e7eb] px-5 py-4 text-[#171717] text-sm focus:outline-none focus:border-[#7A0C13] focus:ring-1 focus:ring-[#7A0C13]/20 transition-all placeholder:text-[#b0b0b0]"
-                  required
-                />
-              </div>
+              <input
+                type="tel"
+                name="phone"
+                value={formData.phone}
+                onChange={handleInputChange}
+                placeholder="+91 99536 62052 or international number"
+                className="w-full bg-[#faf8f5] border border-[#e5e7eb] px-5 py-4 text-[#171717] text-sm focus:outline-none focus:border-[#7A0C13] focus:ring-1 focus:ring-[#7A0C13]/20 transition-all placeholder:text-[#b0b0b0]"
+                required
+              />
             </div>
 
             {/* Help With */}

@@ -1,10 +1,10 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-LLM_MODEL = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile").strip()
+LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b").strip()
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5").strip()
 CHROMA_DIR = os.getenv("CHROMA_DIR", "./vectordb").strip()
 

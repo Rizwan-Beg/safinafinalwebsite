@@ -33,21 +33,17 @@ function applyCloudinaryTransformations(url, transformations) {
 }
 
 /**
- * Applies AI background removal, white background, and deskewing (straightening)
- * Ideal for the main thumbnail on catalog pages.
+ * Applies responsive sizing and automatic WebP/AVIF + quality optimization
+ * for catalog thumbnails.
  */
 export function getTransformedThumbnailUrl(url) {
-  // e_background_removal: AI removes floor/background
-  // b_white: sets removed background to solid white
-  return applyCloudinaryTransformations(url, 'e_background_removal,b_white');
+  return applyCloudinaryTransformations(url, 'f_auto,q_auto,w_800');
 }
 
 /**
- * Applies AI background removal and white background (no straightening)
- * Ideal for gallery images on the product details page.
+ * Applies responsive sizing and automatic WebP/AVIF + quality optimization
+ * for product detail gallery images.
  */
 export function getTransformedGalleryUrl(url) {
-  // e_background_removal: AI removes floor/background
-  // b_white: sets removed background to solid white
-  return applyCloudinaryTransformations(url, 'e_background_removal,b_white');
+  return applyCloudinaryTransformations(url, 'f_auto,q_auto,w_1600');
 }

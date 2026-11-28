@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Rug (front legs of sofa & chairs rest on rug) -->
+  <rect x="95" y="78" width="410" height="330" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- 3-Seater Sofa (Top, front legs on rug) -->
+  <rect x="145" y="38" width="310" height="118" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <rect x="145" y="38" width="310" height="24" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="145" y="38" width="24" height="118" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="431" y="38" width="24" height="118" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <line x1="250" y1="62" x2="250" y2="156" stroke="#181818" stroke-width="2.5"/>
+  <line x1="350" y1="62" x2="350" y2="156" stroke="#181818" stroke-width="2.5"/>
+  <!-- Left Armchair (front legs on rug) -->
+  <rect x="52" y="195" width="118" height="118" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <rect x="52" y="195" width="22" height="118" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="52" y="195" width="118" height="22" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="52" y="291" width="118" height="22" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Right Armchair (front legs on rug) -->
+  <rect x="430" y="195" width="118" height="118" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <rect x="526" y="195" width="22" height="118" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="430" y="195" width="118" height="22" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="430" y="291" width="118" height="22" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Coffee Table -->
+  <rect x="230" y="220" width="140" height="82" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+</svg>
+

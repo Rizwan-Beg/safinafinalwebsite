@@ -7,9 +7,9 @@ const ShippingPolicy = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#FFF5F5] py-12">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-[12vh]">
-        <h1 className="text-4xl font-bold text-gray-900 mb-8 text-center border-b pb-4">
+    <div className="min-h-screen bg-[#fcfbf9] py-12 sm:py-16">
+      <div className="max-w-4xl mx-auto px-5 sm:px-6 lg:px-8">
+        <h1 className="font-display text-4xl sm:text-5xl text-[#171717] mb-8 text-center border-b border-black/10 pb-6">
           Shipping Policy
         </h1>
         
@@ -339,9 +339,9 @@ const ShippingPolicy = () => {
                 </p>
                 <div className="space-y-2 text-gray-700">
                   <p><strong>Email:</strong> safinacarpets@yahoo.com</p>
-                  <p><strong>Phone:</strong> +91 9953662052</p>
+                  <p><strong>Phone:</strong> +91 99536 62052</p>
                   <p><strong>Business Hours:</strong> Monday-Saturday, 10AM-7PM (IST)</p>
-                  <p><strong>Address:</strong> 2592 S. Beverly St, Suite 130, Boise, ID 83709</p>
+                  <p><strong>Address:</strong> Safina Atelier &amp; Heritage Center, Bhadohi &amp; New Delhi, India</p>
                 </div>
               </div>
             </section>

@@ -77,6 +77,9 @@ async def analyze_room_endpoint(
     mask generation, and intelligent anchor placement.
     """
     try:
+        import importlib
+        import room_analyzer
+        importlib.reload(room_analyzer)
         from room_analyzer import analyze_room_image
         content = await room_image.read()
         analysis = analyze_room_image(content, str(request.base_url), inpaint_existing_rug=inpaint_existing_rug)

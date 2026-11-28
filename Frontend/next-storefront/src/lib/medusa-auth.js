@@ -47,11 +47,14 @@ async function medusaRequest(path, { method = "GET", body, token, skipAuth = fal
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(10000),
     });
-  } catch {
+  } catch (err) {
+    if (err?.name === "TimeoutError") {
+      throw new Error("Request timed out while contacting the store server. Please try again.");
+    }
     throw new Error(
-      "Cannot reach the store server. Make sure the Medusa backend is running on port 9000."
+      "Cannot reach the store server. Make sure the Medusa backend is running."
     );
   }
 
@@ -131,6 +134,17 @@ export async function getCurrentCustomer() {
 
 export function logoutCustomer() {
   clearStoredToken();
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("cart_id");
+  }
+}
+
+export async function requestPasswordReset(email) {
+  await medusaRequest("/auth/customer/emailpass/reset-password", {
+    method: "POST",
+    body: { identifier: email },
+    skipAuth: true,
+  });
 }
 
 export async function updateCustomer(data) {
@@ -145,14 +159,9 @@ export async function getCustomerOrders() {
   try {
     const data = await medusaRequest("/store/orders");
     return data.orders || [];
-  } catch (err) {
-    console.error("Order fetch failed, trying fallback...", err);
-    try {
-      const data = await medusaRequest("/store/customers/me/orders");
-      return data.orders || [];
-    } catch (inner) {
-      return [];
-    }
+  } catch {
+    const data = await medusaRequest("/store/customers/me/orders");
+    return data.orders || [];
   }
 }
 

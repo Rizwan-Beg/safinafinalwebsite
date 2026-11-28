@@ -3,81 +3,103 @@ import React, { useState, useContext } from "react";
 import Link from "next/link";
 import { ArrowRight, Mail, Phone, MapPin, ChevronRight } from 'lucide-react';
 import { FaInstagram, FaFacebookF, FaTwitter } from 'react-icons/fa';
-import { CurrencyContext } from "../../context/CurrencyContext";
-import CountryLanguageModal from "../CountryLanguageSelector/CountryLanguageModal";
+import { useCms } from "../../context/CmsContext";
+import toast from "react-hot-toast";
 import "./Footer.css";
 
 const Footer = () => {
+  const { navigation } = useCms();
+  const footerCms = navigation?.footer || {};
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
-  const { selectedRegion, openSelector, closeSelector, isSelectorOpen } = useContext(CurrencyContext);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (email) {
+    if (!email.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      const medusaUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
+      const res = await fetch(`${medusaUrl}/store/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
+        },
+        body: JSON.stringify({ type: "newsletter", email: email.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Unable to subscribe right now.");
       setIsSubscribed(true);
       setEmail('');
-      setTimeout(() => setIsSubscribed(false), 3000);
+      toast.success("Thank you for joining the Safina inner circle.");
+      setTimeout(() => setIsSubscribed(false), 4000);
+    } catch (err) {
+      toast.error(err?.message || "Subscription failed. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <footer className="footer-main bg-[#FFE5E6] text-[#4a0807] pt-24 pb-12 border-t border-red-200 relative z-50">
-      <div className="max-w-[1400px] mx-auto px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-16 mb-20">
+    <footer className="footer-main bg-[#FFE5E6] text-[#4a0807] pt-16 sm:pt-24 pb-12 border-t border-red-200 relative z-40">
+      <div className="max-w-[1400px] mx-auto px-5 sm:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 xl:gap-12 mb-16 sm:mb-20">
           {/* Company Info */}
-          <div className="lg:col-span-4 relative z-50">
-            <h3 className="footer-logo font-serif text-3xl mb-8 tracking-wider text-[#4a0807]">SAFINA CARPETS</h3>
+          <div className="lg:col-span-4 relative min-w-0">
+            <h3 className="footer-logo font-serif text-3xl mb-8 tracking-wider text-[#4a0807]">{footerCms.brandName || "SAFINA CARPETS"}</h3>
             <p className="footer-description text-[#4a0807] font-light text-base leading-relaxed mb-10 max-w-md">
-              Crafting timeless elegance since generations. We preserve the heritage of Mughal-era artistry through premium handwoven rugs that tell a story of luxury and tradition.
+              {footerCms.description || "Crafting timeless elegance since generations. We preserve the heritage of Mughal-era artistry through premium handwoven rugs that tell a story of luxury and tradition."}
             </p>
             <div className="flex items-center gap-6 social-links mb-10">
-              <a href="https://instagram.com/safinacarpets" target="_blank" rel="noopener noreferrer" className="social-icon group" aria-label="Instagram">
+              <a href={footerCms.socialLinks?.instagram || "https://instagram.com/safinacarpets"} target="_blank" rel="noopener noreferrer" className="social-icon group" aria-label="Instagram">
                 <FaInstagram size={22} className="transition-transform group-hover:scale-110" />
               </a>
-              <a href="https://facebook.com/safinacarpets" target="_blank" rel="noopener noreferrer" className="social-icon group" aria-label="Facebook">
+              <a href={footerCms.socialLinks?.facebook || "https://facebook.com/safinacarpets"} target="_blank" rel="noopener noreferrer" className="social-icon group" aria-label="Facebook">
                 <FaFacebookF size={22} className="transition-transform group-hover:scale-110" />
               </a>
-              <a href="https://x.com/safinacarpets" target="_blank" rel="noopener noreferrer" className="social-icon group" aria-label="Twitter">
+              <a href={footerCms.socialLinks?.twitter || "https://x.com/safinacarpets"} target="_blank" rel="noopener noreferrer" className="social-icon group" aria-label="Twitter">
                 <FaTwitter size={22} className="transition-transform group-hover:scale-110" />
               </a>
             </div>
 
-            {/* Region Selector */}
-            <div className="relative">
-              <CountryLanguageModal />
-              <button 
-                onClick={() => isSelectorOpen ? closeSelector() : openSelector()}
-                className="flex w-fit items-center gap-2 pb-1 text-[#4a0807] font-medium text-sm hover:opacity-70 transition-opacity border-b border-[#4a0807]/30"
-              >
-                <span className="text-lg drop-shadow-sm">{selectedRegion?.flag}</span>
-                <span className="tracking-wide">{selectedRegion?.name} | {selectedRegion?.symbol}</span>
-                <ChevronRight size={16} className={`opacity-50 ml-1 transition-transform ${isSelectorOpen ? '-rotate-90' : ''}`} />
-              </button>
+            {/* India Market Badge */}
+            <div className="text-xs uppercase tracking-[0.2em] text-[#4a0807]/70 font-medium">
+              🇮🇳 India • INR (₹)
             </div>
           </div>
 
           {/* Quick Links */}
           <div className="lg:col-span-2">
-            <h4 className="footer-heading text-xs font-bold uppercase tracking-[0.3em] mb-10 text-[#4a0807]">Collection</h4>
+            <h4 className="footer-heading text-xs font-bold uppercase tracking-[0.3em] mb-10 text-[#4a0807]">{footerCms.collectionTitle || "Collection"}</h4>
             <ul className="space-y-5">
-              <li><Link href="/catalog" className="footer-link">All Products</Link></li>
-              <li><Link href="/manufacturing" className="footer-link">The Craft</Link></li>
-              <li><Link href="/about" className="footer-link">Our Story</Link></li>
-              <li><Link href="/blogs" className="footer-link">Journal</Link></li>
-              <li><Link href="/services" className="footer-link">Bespoke Services</Link></li>
+              {(footerCms.collectionLinks?.length ? footerCms.collectionLinks : [
+                { label: "All Products", href: "/catalog" },
+                { label: "The Craft", href: "/manufacturing" },
+                { label: "Our Story", href: "/about" },
+                { label: "Journal", href: "/blogs" },
+                { label: "Bespoke Services", href: "/services" },
+              ]).map((item) => (
+                <li key={item.href + item.label}><Link href={item.href} className="footer-link">{item.label}</Link></li>
+              ))}
             </ul>
           </div>
 
           {/* Support */}
           <div className="lg:col-span-2">
-            <h4 className="footer-heading text-xs font-bold uppercase tracking-[0.3em] mb-10 text-[#4a0807]">Concierge</h4>
+            <h4 className="footer-heading text-xs font-bold uppercase tracking-[0.3em] mb-10 text-[#4a0807]">{footerCms.conciergeTitle || "Concierge"}</h4>
             <ul className="space-y-5">
-              <li><Link href="/shipping-policy" className="footer-link">Shipping & Delivery</Link></li>
-              <li><Link href="/return-refund-policy" className="footer-link">Returns & Exchanges</Link></li>
-              <li><Link href="/faqs" className="footer-link">Help Center</Link></li>
-              <li><Link href="/privacy-policy" className="footer-link">Privacy Policy</Link></li>
-              <li><Link href="/terms-conditions" className="footer-link">Terms of Service</Link></li>
+              {(footerCms.conciergeLinks?.length ? footerCms.conciergeLinks : [
+                { label: "Contact Concierge", href: "/contact" },
+                { label: "Book Consultation", href: "/appointment" },
+                { label: "Shipping & Delivery", href: "/shipping-policy" },
+                { label: "Returns & Exchanges", href: "/return-refund-policy" },
+                { label: "Help Center", href: "/faqs" },
+                { label: "Privacy Policy", href: "/privacy-policy" },
+                { label: "Terms of Service", href: "/terms-conditions" },
+              ]).map((item) => (
+                <li key={item.href + item.label}><Link href={item.href} className="footer-link">{item.label}</Link></li>
+              ))}
             </ul>
           </div>
 
@@ -108,31 +130,31 @@ const Footer = () => {
             </form>
 
             <div className="space-y-5 text-sm font-light text-[#4a0807]">
-              <div className="flex items-center gap-4 group cursor-pointer">
-                <MapPin size={18} className="text-[#4a0807]/60 group-hover:text-[#4a0807] transition-colors" />
-                <p className="group-hover:text-[#4a0807] transition-colors">Safina Atelier & Heritage Center, Srinagar, J&K / Bhadohi, India</p>
+              <div className="flex items-center gap-4 group">
+                <MapPin size={18} className="text-[#4a0807]/70 shrink-0" />
+                <p>{footerCms.address || "Safina Atelier & Heritage Center, Bhadohi & New Delhi, India"}</p>
               </div>
-              <div className="flex items-center gap-4 group cursor-pointer">
-                <Phone size={18} className="text-[#4a0807]/60 group-hover:text-[#4a0807] transition-colors" />
-                <a href="tel:+919811054321" className="group-hover:text-[#4a0807] transition-colors">+91 (0) 98110 54321</a>
+              <div className="flex items-center gap-4 group">
+                <Phone size={18} className="text-[#4a0807]/70 shrink-0" />
+                <a href={`tel:${(footerCms.phone || "+919953662052").replace(/\s+/g, "")}`} className="hover:underline">{footerCms.phone || "+91 99536 62052"}</a>
               </div>
-              <div className="flex items-center gap-4 group cursor-pointer">
-                <Mail size={18} className="text-[#4a0807]/60 group-hover:text-[#4a0807] transition-colors" />
-                <a href="mailto:safinacarpets@yahoo.com" className="group-hover:text-[#4a0807] transition-colors">safinacarpets@yahoo.com</a>
+              <div className="flex items-center gap-4 group">
+                <Mail size={18} className="text-[#4a0807]/70 shrink-0" />
+                <a href={`mailto:${footerCms.email || "safinacarpets@yahoo.com"}`} className="hover:underline">{footerCms.email || "safinacarpets@yahoo.com"}</a>
               </div>
             </div>
           </div>
         </div>
 
         {/* Bottom Section */}
-        <div className="pt-12 border-t border-[#4a0807]/10 flex flex-col md:flex-row items-center justify-between gap-8">
-          <p className="text-[#4a0807]/40 text-[10px] uppercase tracking-[0.4em] font-medium text-center md:text-left">
-            © {new Date().getFullYear()} SAFINA CARPETS. CRAFTED WITH PASSION.
+        <div className="pt-12 border-t border-[#4a0807]/15 flex flex-col md:flex-row items-center justify-between gap-8">
+          <p className="text-[#4a0807]/75 text-[10px] uppercase tracking-[0.4em] font-medium text-center md:text-left">
+            © {new Date().getFullYear()} {footerCms.copyrightText || "SAFINA CARPETS. CRAFTED WITH PASSION."}
           </p>
-          <div className="flex items-center gap-10">
-            <Link href="/shipping-policy" className="text-[#4a0807]/40 text-[10px] uppercase tracking-widest hover:text-[#4a0807] transition-colors">Shipping</Link>
-            <Link href="/privacy-policy" className="text-[#4a0807]/40 text-[10px] uppercase tracking-widest hover:text-[#4a0807] transition-colors">Privacy</Link>
-            <Link href="/terms-conditions" className="text-[#4a0807]/40 text-[10px] uppercase tracking-widest hover:text-[#4a0807] transition-colors">Terms</Link>
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+            <Link href="/shipping-policy" className="text-[#4a0807]/75 text-[10px] uppercase tracking-widest hover:text-[#4a0807] transition-colors">Shipping</Link>
+            <Link href="/privacy-policy" className="text-[#4a0807]/75 text-[10px] uppercase tracking-widest hover:text-[#4a0807] transition-colors">Privacy</Link>
+            <Link href="/terms-conditions" className="text-[#4a0807]/75 text-[10px] uppercase tracking-widest hover:text-[#4a0807] transition-colors">Terms</Link>
           </div>
         </div>
       </div>

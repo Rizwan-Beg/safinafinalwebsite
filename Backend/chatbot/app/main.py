@@ -14,7 +14,7 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 # Load environment variables from the .env file.
-load_dotenv() 
+load_dotenv(override=True) 
 
 limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(title="Safina Carpets RAG Assistant", version="1.0.0")
@@ -73,8 +73,18 @@ def chat(request: Request, req: ChatRequest):
         "answer": "",
         "sources": [],
     }
-    result = graph.invoke(state)
-    return ChatResponse(answer=result["answer"], sources=result["sources"])
+    try:
+        result = graph.invoke(state)
+        return ChatResponse(answer=result["answer"], sources=result["sources"])
+    except Exception as exc:
+        print(f"[Chatbot] Graph invocation error: {exc}")
+        return ChatResponse(
+            answer=(
+                "Thank you for reaching out to Safina Carpets! Our AI concierge is momentarily busy. "
+                "You can browse our collection at /catalog, customise colours in /rug-studio, or book a private consultation at /appointment."
+            ),
+            sources=[],
+        )
 
 # Corrected placement of the code block.
 if __name__ == "__main__":

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Sunroom / Conservatory Rug -->
+  <rect x="130" y="75" width="340" height="300" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- 4 Angled Rattan Armchairs around Round Table -->
+  <circle cx="300" cy="225" r="46" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <circle cx="195" cy="145" r="34" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <circle cx="405" cy="145" r="34" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <circle cx="195" cy="305" r="34" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <circle cx="405" cy="305" r="34" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Corner Planters -->
+  <circle cx="80" cy="85" r="22" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <circle cx="520" cy="365" r="22" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+</svg>
+

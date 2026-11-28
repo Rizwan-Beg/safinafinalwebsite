@@ -3,52 +3,53 @@ import fs from "fs";
 import path from "path";
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
     const { filename } = await params;
-    
-    // Strict filename validation to completely prevent directory traversal
+
     if (!filename || !/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg)$/.test(filename)) {
       return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
     }
 
     const contentType = filename.endsWith(".png") ? "image/png" : "image/jpeg";
-
-    // 1. Attempt to fetch from upstream FastAPI visualizer service if configured
-    const candidateUrls = [
-      process.env.VISUALIZER_API_URL ? `${process.env.VISUALIZER_API_URL.replace(/\/$/, "")}/images/${filename}` : null,
-      `http://localhost:8000/images/${filename}`,
-      `http://localhost:8002/images/${filename}`,
-      `http://127.0.0.1:8000/images/${filename}`,
-      `http://127.0.0.1:8002/images/${filename}`,
-    ].filter(Boolean) as string[];
+    const configuredBase = process.env.VISUALIZER_API_URL?.replace(/\/$/, "");
+    const candidateUrls = Array.from(
+      new Set(
+        configuredBase
+          ? [`${configuredBase}/images/${filename}`]
+          : process.env.NODE_ENV !== "production"
+          ? [`http://127.0.0.1:8000/images/${filename}`]
+          : []
+      )
+    );
 
     for (const upstreamUrl of candidateUrls) {
       try {
         const res = await fetch(upstreamUrl, {
-          signal: AbortSignal.timeout(3000),
+          signal: AbortSignal.timeout(8000),
           cache: "no-store",
         });
 
         if (res.ok) {
-          const upstreamContentType = res.headers.get("content-type") || contentType;
+          const rawCt = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          const safeCt = rawCt === "image/png" || rawCt === "image/jpeg" ? rawCt : contentType;
           const arrayBuffer = await res.arrayBuffer();
           return new NextResponse(arrayBuffer, {
             status: 200,
             headers: {
-              "Content-Type": upstreamContentType,
+              "Content-Type": safeCt,
               "Cache-Control": "public, max-age=3600, immutable",
+              "X-Content-Type-Options": "nosniff",
             },
           });
         }
       } catch {
-        // Try next upstream URL
+        // Fallback to local filesystem if upstream is unreachable
       }
     }
 
-    // 2. Resilient local filesystem fallback for development or shared volumes
     const candidatePaths = [
       path.resolve(process.cwd(), "../Backend/visualizer/generated_images", filename),
       path.resolve(process.cwd(), "Backend/visualizer/generated_images", filename),
@@ -63,15 +64,15 @@ export async function GET(
           headers: {
             "Content-Type": contentType,
             "Cache-Control": "public, max-age=3600, immutable",
+            "X-Content-Type-Options": "nosniff",
           },
         });
       }
     }
 
     return NextResponse.json({ error: "Visualizer image not found" }, { status: 404 });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to serve visualizer image";
+  } catch (err) {
     console.error("Visualizer image proxy error:", err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to serve visualizer image" }, { status: 500 });
   }
 }

@@ -149,7 +149,7 @@ const Shop = () => {
           <h3>Need Help Finding the Perfect Rug?</h3>
           <p>Our experts are here to help you choose the ideal rug for your space.</p>
           <div className="footer-actions">
-            <Link  href="/custom" className="btn-primary">Custom Design</Link>
+            <Link href="/rug-studio" className="btn-primary">Rug Studio</Link>
             <Link  href="/faqs" className="btn-secondary">View FAQs</Link>
           </div>
         </div>

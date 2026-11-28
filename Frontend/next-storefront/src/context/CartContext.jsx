@@ -1,123 +1,157 @@
 "use client";
-// ===================================================================
-// FILE: website/src/context/CartContext.jsx (Medusa.js Integration)
-// ===================================================================
 import React, { createContext, useState, useEffect, useContext } from "react";
 import { AuthContext } from "./AuthContext";
 import toast from "react-hot-toast";
-import { medusaClient } from "../lib/medusa";
 
 export const CartContext = createContext(null);
 
 export const CartProvider = ({ children }) => {
-  const { user } = useContext(AuthContext);
+  const { user, isLoading: authLoading } = useContext(AuthContext);
   const [cart, setCart] = useState(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const toastOptions = {
     style: {
-      borderRadius: '0px',
-      background: '#000000',
-      color: '#ffffff',
-      padding: '16px 24px',
+      borderRadius: "0px",
+      background: "#000000",
+      color: "#ffffff",
+      padding: "16px 24px",
       fontFamily: '"Libre Franklin", sans-serif',
-      fontSize: '10px',
-      textTransform: 'uppercase',
-      letterSpacing: '0.1em',
-      border: '1px solid rgba(255,255,255,0.1)'
+      fontSize: "10px",
+      textTransform: "uppercase",
+      letterSpacing: "0.1em",
+      border: "1px solid rgba(255,255,255,0.1)",
     },
     iconTheme: {
-      primary: '#7A0C13',
-      secondary: '#fff',
+      primary: "#7A0C13",
+      secondary: "#fff",
     },
   };
 
+  const getHeaders = (withJson = true) => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("medusa_auth_token") : null;
+    const headers = {
+      ...(withJson ? { "Content-Type": "application/json" } : {}),
+      "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return headers;
+  };
+
   const ensureCart = async () => {
-    let cartId = (typeof window !== "undefined" ? localStorage.getItem("cart_id") : null);
-    const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000';
-    const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || '';
+    if (typeof window !== "undefined" && window.__safinaEnsureCartPromise) {
+      return window.__safinaEnsureCartPromise;
+    }
+    const run = async () => {
+    let cartId = typeof window !== "undefined" ? localStorage.getItem("cart_id") : null;
+    const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
+    const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "";
 
     if (cartId) {
       try {
         const response = await fetch(`${baseUrl}/store/carts/${cartId}`, {
-          headers: { 'x-publishable-api-key': publishableKey }, signal: AbortSignal.timeout(3000)
+          headers: getHeaders(false),
+          signal: AbortSignal.timeout(25000),
         });
         if (response.ok) {
-          const { cart } = await response.json();
-          setCart(cart);
-          return cart;
+          const { cart: existingCart } = await response.json();
+          setCart(existingCart);
+          return existingCart;
         }
-        throw new Error("Invalid cart");
+        throw new Error(`Invalid cart (${response.status})`);
       } catch (err) {
-        console.warn("Cart fetch failed, clearing local cart_id:", err);
+        console.warn("Cart fetch failed:", err);
+        const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+        if (isTimeout) return null;
         if (typeof window !== "undefined") localStorage.removeItem("cart_id");
       }
     }
 
-    let regionId = null;
-    try {
-      const regRes = await fetch(`${baseUrl}/store/regions`, {
-        headers: { 'x-publishable-api-key': publishableKey }, signal: AbortSignal.timeout(3000)
-      });
-      if (regRes.ok) {
-        const { regions } = await regRes.json();
-        if (regions && regions.length > 0) {
-          regionId = regions[0].id;
+    let regionId =
+      (typeof window !== "undefined" ? sessionStorage.getItem("medusa_default_region_id") : null) ||
+      "reg_01KRQKQ7G3BFCGV3NT7HT91ZJA";
+    if (!regionId) {
+      try {
+        const regRes = await fetch(`${baseUrl}/store/regions`, {
+          headers: { "x-publishable-api-key": publishableKey },
+          signal: AbortSignal.timeout(25000),
+        });
+        if (regRes.ok) {
+          const { regions } = await regRes.json();
+          if (regions && regions.length > 0) {
+            regionId = regions[0].id;
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("medusa_default_region_id", regionId);
+            }
+          }
         }
+      } catch (e) {
+        console.warn("Could not fetch regions dynamically:", e);
       }
-    } catch (e) {
-      console.warn("Could not fetch regions dynamically:", e);
     }
 
     try {
       const response = await fetch(`${baseUrl}/store/carts`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-publishable-api-key': publishableKey,
-        },
+        method: "POST",
+        headers: getHeaders(true),
         body: JSON.stringify(regionId ? { region_id: regionId } : {}),
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(25000),
       });
 
-      if (!response.ok) throw new Error("Failed to create cart");
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        throw new Error(errBody.message || `Failed to create cart (HTTP ${response.status})`);
+      }
 
       const { cart: newCart } = await response.json();
       if (typeof window !== "undefined") localStorage.setItem("cart_id", newCart.id);
       setCart(newCart);
       return newCart;
     } catch (e) {
-      console.error("Critical error: Medusa backend unreachable. Cart functionality will be limited.", e);
+      console.warn("Medusa cart initialization failed:", e?.message || e);
       return null;
     }
+    };
+
+    const p = run().finally(() => {
+      if (typeof window !== "undefined") {
+        window.__safinaEnsureCartPromise = null;
+      }
+    });
+    if (typeof window !== "undefined") {
+      window.__safinaEnsureCartPromise = p;
+    }
+    return p;
   };
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!user?.id) {
+      setCart(null);
+      setIsLoading(false);
+      return;
+    }
+    let cancelled = false;
+
     const initCart = async () => {
       setIsLoading(true);
       const activeCart = await ensureCart();
-      
+      if (cancelled) return;
+
       if (user?.id && activeCart && (!activeCart.customer_id || activeCart.email !== user.email)) {
         try {
-          const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000';
-          const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || '';
-          const token = localStorage.getItem('medusa_auth_token');
-          
+          const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
           const response = await fetch(`${baseUrl}/store/carts/${activeCart.id}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-publishable-api-key': publishableKey,
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-            body: JSON.stringify({ 
+            method: "POST",
+            headers: getHeaders(true),
+            body: JSON.stringify({
               customer_id: user.id,
-              email: user.email 
+              email: user.email,
             }),
           });
 
-          if (response.ok) {
+          if (response.ok && !cancelled) {
             const { cart: updatedCart } = await response.json();
             setCart(updatedCart);
           }
@@ -125,81 +159,96 @@ export const CartProvider = ({ children }) => {
           console.warn("Cart association failed", e);
         }
       }
-      setIsLoading(false);
+      if (!cancelled) setIsLoading(false);
     };
-    initCart();
-  }, [user]);
 
+    initCart();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, user?.id, user?.email]);
 
   const addToCart = async (productToAdd) => {
-    const toastId = toast.loading('Adding to cart...', toastOptions);
-    try {
-      const activeCart = await ensureCart();
-      // Medusa expects a variant_id, assuming productToAdd has variants and we take the first
-      // Or if productToAdd is already a variant
-      const variantId = productToAdd.variant_id || (productToAdd.variants && productToAdd.variants[0]?.id);
+    if (productToAdd?.isSoldOut) {
+      toast.error("This rug is sold out.", toastOptions);
+      return;
+    }
 
-      if (!variantId) {
-        throw new Error("Product has no variants");
+    if (!user?.id) {
+      toast.error("Please sign in to add items to your bag.", toastOptions);
+      if (typeof window !== "undefined") {
+        const redirect = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/login?redirect=${redirect}`;
+      }
+      return;
+    }
+
+    const toastId = toast.loading("Adding to cart...", toastOptions);
+    try {
+      const activeCart = cart?.id ? cart : await ensureCart();
+      if (!activeCart?.id) {
+        throw new Error("Unable to connect to store cart. Please ensure the store server is running.");
       }
 
-      const quantityToAdd = productToAdd.quantity || 1;
+      const variantId =
+        productToAdd?.variant_id ||
+        (Array.isArray(productToAdd?.variants) && productToAdd.variants[0]?.id);
 
-      // Use fetch instead of medusa-js client for v2 compatibility and better error logging
-      const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000';
+      if (!variantId) {
+        throw new Error("Please select an available size/variant for this rug.");
+      }
+
+      const quantityToAdd = Math.max(1, Number(productToAdd.quantity) || 1);
+      const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
       const response = await fetch(`${baseUrl}/store/carts/${activeCart.id}/line-items`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-publishable-api-key': process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || '',
-        },
+        method: "POST",
+        headers: getHeaders(true),
         body: JSON.stringify({
           variant_id: variantId,
-          quantity: quantityToAdd
-        })
+          quantity: quantityToAdd,
+        }),
       });
 
-      const result = await response.json();
-      
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.message || "Failed to add to collection.");
       }
 
       setCart(result.cart);
-      toast.success(`${productToAdd.name || 'Item'} added to collection.`, { id: toastId, duration: 4000, ...toastOptions });
-      openCart();
+      import("../components/AnalyticsTracker")
+        .then(({ trackStorefrontEvent }) => {
+          trackStorefrontEvent("add_to_cart", {
+            product_id: productToAdd.id,
+            product_title: productToAdd.name || productToAdd.title,
+          });
+        })
+        .catch(() => {});
+      toast.success(`${productToAdd.name || productToAdd.title || "Item"} added to bag.`, {
+        id: toastId,
+        duration: 3500,
+        ...toastOptions,
+      });
+      setIsCartOpen(true);
     } catch (err) {
-      console.error("Error adding to cart:", err);
-      let errorMessage = "Failed to add to collection.";
-
-      // Parse Medusa Axios errors
-      if (err.response && err.response.data && err.response.data.message) {
-        errorMessage = err.response.data.message;
-        // Clean up messy Medusa error messages for the premium UI
-        if (errorMessage.includes("Stock location")) {
-          errorMessage = "Item unavailable at current location.";
-        }
-      } else if (err.message) {
-        errorMessage = err.message;
+      let errorMessage = err?.message || "Failed to add to bag.";
+      if (errorMessage.includes("Stock location")) {
+        errorMessage = "Item unavailable at current location.";
       }
-
       toast.error(errorMessage, { id: toastId, duration: 4000, ...toastOptions });
     }
   };
 
   const updateQuantity = async (lineItemId, newQuantity) => {
     if (!cart?.id) return;
+    if (newQuantity < 1) {
+      return removeItem(lineItemId);
+    }
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000';
+      const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
       const response = await fetch(`${baseUrl}/store/carts/${cart.id}/line-items/${lineItemId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-publishable-api-key': process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || '',
-        },
-        body: JSON.stringify({
-          quantity: newQuantity
-        })
+        method: "POST",
+        headers: getHeaders(true),
+        body: JSON.stringify({ quantity: newQuantity }),
       });
 
       if (!response.ok) throw new Error("Failed to update quantity.");
@@ -215,19 +264,17 @@ export const CartProvider = ({ children }) => {
   const removeItem = async (lineItemId, productName) => {
     if (!cart?.id) return;
     try {
-      const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000';
+      const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
       const response = await fetch(`${baseUrl}/store/carts/${cart.id}/line-items/${lineItemId}`, {
-        method: 'DELETE',
-        headers: {
-          'x-publishable-api-key': process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || '',
-        }
+        method: "DELETE",
+        headers: getHeaders(false),
       });
 
       if (!response.ok) throw new Error("Failed to remove item.");
 
       const { cart: updatedCart } = await response.json();
       setCart(updatedCart);
-      toast.success(`${productName || 'Item'} removed from cart.`, { icon: '🗑️', ...toastOptions });
+      toast.success(`${productName || "Item"} removed from bag.`, toastOptions);
     } catch (err) {
       console.error("Error removing item:", err);
       toast.error("Failed to remove item.", toastOptions);
@@ -235,48 +282,61 @@ export const CartProvider = ({ children }) => {
   };
 
   const updateCart = async (payload) => {
-    if (!cart?.id) return;
-    try {
-      const { cart: updatedCart } = await medusaClient.carts.update(cart.id, payload);
-      setCart(updatedCart);
-      return updatedCart;
-    } catch (err) {
-      console.error("Error updating cart:", err);
-      throw err;
+    if (!cart?.id) return null;
+    const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
+    const response = await fetch(`${baseUrl}/store/carts/${cart.id}`, {
+      method: "POST",
+      headers: getHeaders(true),
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw new Error("Failed to update cart");
     }
+    const { cart: updatedCart } = await response.json();
+    setCart(updatedCart);
+    return updatedCart;
   };
 
-  const clearCart = () => { setCart(null); if (typeof window !== "undefined") localStorage.removeItem("cart_id"); };
+  const clearCart = () => {
+    setCart(null);
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("cart_id");
+      Object.keys(sessionStorage).forEach((k) => {
+        if (k.startsWith("safina_products_")) sessionStorage.removeItem(k);
+      });
+    }
+  };
   const openCart = () => setIsCartOpen(true);
   const closeCart = () => setIsCartOpen(false);
 
-  // Map Medusa's line items back to the generic "cartItems" array shape the old components might expect
-  const cartItems = (cart?.items || []).map(item => {
-    let unitPrice = item.unit_price; // 1:1 Pricing
-    // Apply professional fallback if price is missing
-    if (unitPrice <= 0) {
-      unitPrice = 10000;
-    }
-    return {
-      ...item,
-      unit_price: unitPrice 
-    };
-  });
+  const cartItems = (cart?.items || []).map((item) => ({
+    ...item,
+    unit_price: Number(item.unit_price) || 0,
+  }));
 
   const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
-  
-  // Calculate totals in Rupees (1:1 with backend units)
-  const subtotal = cartItems.reduce((acc, item) => acc + (item.unit_price * item.quantity), 0);
-  
-  // Calculate 5% GST manually for professional display
-  const taxTotal = subtotal * 0.05;
+  const subtotal = cartItems.reduce((acc, item) => acc + item.unit_price * item.quantity, 0);
+  const taxTotal = Math.round(subtotal * 0.05);
   const total = subtotal + taxTotal;
 
   return (
     <CartContext.Provider
       value={{
-        cart, cartItems, isCartOpen, clearCart, isLoading, addToCart,
-        updateQuantity, removeItem, openCart, closeCart, cartCount, subtotal, taxTotal, total, updateCart
+        cart,
+        cartItems,
+        isCartOpen,
+        clearCart,
+        isLoading,
+        addToCart,
+        updateQuantity,
+        removeItem,
+        openCart,
+        closeCart,
+        cartCount,
+        subtotal,
+        taxTotal,
+        total,
+        updateCart,
       }}
     >
       {children}

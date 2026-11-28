@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Grand Foundation Rug (lower two-thirds under bed) -->
+  <rect x="95" y="148" width="410" height="258" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Nightstands (above rug) -->
+  <rect x="95" y="52" width="66" height="66" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <circle cx="128" cy="85" r="12" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+  <rect x="439" y="52" width="66" height="66" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <circle cx="472" cy="85" r="12" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+  <!-- Bed Frame -->
+  <rect x="185" y="45" width="230" height="288" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <!-- Headboard -->
+  <rect x="185" y="45" width="230" height="18" rx="3" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Pillows -->
+  <rect x="200" y="72" width="92" height="52" rx="6" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+  <rect x="308" y="72" width="92" height="52" rx="6" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+  <!-- Duvet Fold Line -->
+  <line x1="185" y1="158" x2="415" y2="158" stroke="#181818" stroke-width="2.5"/>
+  <!-- Foot Bench -->
+  <rect x="210" y="346" width="180" height="40" rx="5" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+</svg>
+

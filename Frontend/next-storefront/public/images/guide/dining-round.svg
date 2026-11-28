@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Round Rug -->
+  <circle cx="300" cy="225" r="185" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- 6 Dining Chairs radially -->
+  <g stroke="#181818" stroke-width="3" fill="#ffffff">
+    <rect x="272" y="88" width="56" height="44" rx="6"/>
+    <rect x="272" y="88" width="56" height="10" rx="3"/>
+    <rect x="272" y="318" width="56" height="44" rx="6"/>
+    <rect x="272" y="352" width="56" height="10" rx="3"/>
+    <g transform="rotate(60 300 225)">
+      <rect x="272" y="88" width="56" height="44" rx="6"/>
+      <rect x="272" y="88" width="56" height="10" rx="3"/>
+      <rect x="272" y="318" width="56" height="44" rx="6"/>
+      <rect x="272" y="352" width="56" height="10" rx="3"/>
+    </g>
+    <g transform="rotate(120 300 225)">
+      <rect x="272" y="88" width="56" height="44" rx="6"/>
+      <rect x="272" y="88" width="56" height="10" rx="3"/>
+      <rect x="272" y="318" width="56" height="44" rx="6"/>
+      <rect x="272" y="352" width="56" height="10" rx="3"/>
+    </g>
+    <!-- Round Dining Table -->
+    <circle cx="300" cy="225" r="92" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  </g>
+</svg>
+

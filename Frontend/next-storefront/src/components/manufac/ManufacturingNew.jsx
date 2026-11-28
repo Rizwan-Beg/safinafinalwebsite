@@ -137,20 +137,23 @@ const ZigZagItem = ({ title, subtitle, description, image, reverse, index }) => 
 
     if (!text || !imageContainer || !img) return;
 
-    gsap.set(text.children, { opacity: 0, y: 30 });
+    gsap.set(text.children, { opacity: 1, y: 0 });
 
     const textTrigger = ScrollTrigger.create({
       trigger: text,
-      start: 'top 80%',
+      start: 'top 95%',
       once: true,
       onEnter: () => {
-        gsap.to(text.children, {
-          opacity: 1,
-          y: 0,
-          duration: 0.8,
-          stagger: 0.1,
-          ease: 'power3.out',
-        });
+        gsap.fromTo(
+          text.children,
+          { y: 16 },
+          {
+            y: 0,
+            duration: 0.7,
+            stagger: 0.08,
+            ease: 'power3.out',
+          }
+        );
       },
     });
 
@@ -240,17 +243,16 @@ const NarrativeSection = () => {
 
     gsap.fromTo(
       text.children,
-      { opacity: 0, y: 30 },
+      { y: 16 },
       {
-        opacity: 1,
         y: 0,
-        duration: 1,
-        stagger: 0.2,
+        duration: 0.8,
+        stagger: 0.12,
         ease: 'power3.out',
         scrollTrigger: {
           trigger: text,
-          start: 'top 85%',
-          toggleActions: 'play none none reverse',
+          start: 'top 92%',
+          once: true,
         },
       }
     );
@@ -292,46 +294,29 @@ const ArtOfCreation = () => {
 
     if (!section || !container || !text || !subtitle || !img) return;
 
-    gsap.set(container, { scale: 0.92, borderRadius: '60px' });
-    gsap.set(text, { yPercent: 100 });
-    gsap.set(subtitle, { opacity: 0, y: 20 });
+    gsap.set(container, { scale: 0.94, borderRadius: '40px' });
+    gsap.set(text, { yPercent: 0, opacity: 1 });
+    gsap.set(subtitle, { opacity: 1, y: 0 });
 
     const trigger = ScrollTrigger.create({
       trigger: section,
-      start: 'top 80%',
+      start: 'top 90%',
       end: 'bottom top',
       scrub: 1,
       onUpdate: (self) => {
         const progress = self.progress;
-        
-        // Expansion effect
+
+        // Subtle container scale expansion
         const expansionProgress = Math.min(progress * 1.5, 1);
         gsap.set(container, {
-          scale: 0.92 + expansionProgress * 0.08,
-          borderRadius: `${60 - expansionProgress * 20}px`,
+          scale: 0.94 + expansionProgress * 0.06,
+          borderRadius: `${40 - expansionProgress * 16}px`,
         });
 
         // Parallax effect on image inside frame
         gsap.set(img, {
-          y: (progress - 0.5) * 150,
+          y: (progress - 0.5) * 80,
         });
-
-        // Text reveal (Slide up)
-        if (progress > 0.2) {
-          const textProgress = Math.min((progress - 0.2) * 2, 1);
-          gsap.set(text, {
-            yPercent: (1 - textProgress) * 100,
-          });
-        }
-
-        // Subtitle reveal
-        if (progress > 0.4) {
-          const subtitleProgress = Math.min((progress - 0.4) * 2, 1);
-          gsap.set(subtitle, {
-            opacity: subtitleProgress,
-            y: 20 - subtitleProgress * 20,
-          });
-        }
       },
     });
 
@@ -415,7 +400,7 @@ const ManufacturingNew = () => {
   ];
 
   return (
-    <main className="bg-white w-full overflow-hidden">
+    <div className="bg-white w-full overflow-hidden">
       <ManufacturingHero />
       
       <NarrativeSection />
@@ -476,7 +461,7 @@ const ManufacturingNew = () => {
           </p>
         </div>
       </section>
-    </main>
+    </div>
   );
 };
 

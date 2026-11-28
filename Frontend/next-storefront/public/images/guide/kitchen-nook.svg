@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Compact Nook Rug -->
+  <rect x="120" y="65" width="360" height="320" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Banquette Bench on Top -->
+  <rect x="155" y="85" width="290" height="58" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="155" y="85" width="290" height="14" rx="4" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+  <!-- Bistro Table -->
+  <rect x="190" y="175" width="220" height="115" rx="8" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <!-- 2 Bistro Chairs -->
+  <rect x="215" y="308" width="58" height="48" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="215" y="346" width="58" height="10" rx="3" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+  <rect x="327" y="308" width="58" height="48" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="327" y="346" width="58" height="10" rx="3" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+</svg>
+

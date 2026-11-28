@@ -1,0 +1,59 @@
+{
+  "rug_id": "rug-nain",
+  "name": "Nain Habibian Ivory Silk Rug",
+  "nominal_size_label": "5 \u00d7 7 ft",
+  "physical_dimensions": {
+    "width_ft": 5.0,
+    "length_ft": 7.0,
+    "width_m": 1.524,
+    "length_m": 2.1336,
+    "fringe_included_in_dimensions": false,
+    "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+  },
+  "geometry": {
+    "original_resolution": [
+      859,
+      1005
+    ],
+    "cropped_resolution": [
+      818,
+      1005
+    ],
+    "crop_box_original": [
+      15,
+      0,
+      833,
+      1005
+    ],
+    "body_box_in_crop": [
+      10,
+      0,
+      818,
+      1004
+    ],
+    "aspect_ratio_cropped": 0.8139,
+    "aspect_ratio_body": 0.8048
+  },
+  "components": {
+    "has_fringe": false,
+    "has_top_fringe": false,
+    "has_bottom_fringe": false,
+    "fringe_top_length_px": 0,
+    "fringe_bottom_length_px": 0,
+    "assets": {
+      "complete_rug": "rug_transparent.png",
+      "rug_body": "rug_body.png",
+      "fringe_top": null,
+      "fringe_bottom": null,
+      "fringe_mask": null,
+      "binding_mask": "binding_mask.png"
+    }
+  },
+  "pipeline": {
+    "model": "ZhengPeng7/BiRefNet_HR-matting",
+    "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+    "alpha_format": "Straight RGBA (Unpremultiplied)",
+    "despill_applied": true,
+    "anti_aliasing": "Antialiased continuous partial transparency"
+  }
+}

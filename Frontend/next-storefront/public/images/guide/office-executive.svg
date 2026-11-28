@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Executive Office Rug -->
+  <rect x="115" y="65" width="370" height="320" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Executive Desk -->
+  <rect x="175" y="100" width="250" height="92" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <!-- Swivel Office Chair (with generous roll-back clearance) -->
+  <circle cx="300" cy="245" r="34" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="266" y="262" width="68" height="16" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Two Visitor Chairs in front of desk -->
+  <rect x="195" y="45" width="60" height="44" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="345" y="45" width="60" height="44" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+</svg>
+

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -34,44 +32,6 @@ services:
       timeout: 5s
       retries: 5
 
-  medusa:
-    build:
-      context: ./Backend/safina-medusa
-      dockerfile: Dockerfile
-    container_name: safina-medusa-backend
-    restart: unless-stopped
-    ports:
-      - "9000:9000"
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-medusa-safina}
-      REDIS_URL: redis://redis:6379
-      PORT: 9000
-    env_file:
-      - ./Backend/safina-medusa/apps/backend/.env
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  storefront:
-    build:
-      context: ./Frontend/next-storefront
-      dockerfile: Dockerfile
-    container_name: safina-storefront
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
-    environment:
-      NODE_ENV: production
-      PORT: 3000
-      NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
-      NEXT_PUBLIC_BASE_URL: http://localhost:3000
-      VISUALIZER_API_URL: http://visualizer:8000
-    depends_on:
-      - medusa
-      - visualizer
-
   chatbot:
     build:
       context: ./Backend/chatbot
@@ -80,8 +40,19 @@ services:
     restart: unless-stopped
     ports:
       - "8001:8001"
-    env_file:
-      - ./Backend/chatbot/.env
+    environment:
+      PORT: 8001
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
+      CORS_ORIGINS: ${CHATBOT_CORS_ORIGINS:-*}
+    volumes:
+      - chatbot_chroma:/app/chroma_db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   visualizer:
     build:
@@ -91,18 +62,87 @@ services:
     restart: unless-stopped
     ports:
       - "8000:8000"
+    environment:
+      PORT: 8000
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
     volumes:
       - visualizer_images:/app/generated_images
-    env_file:
-      - ./Backend/visualizer/.env
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      start_period: 20s
+
+  medusa:
+    build:
+      context: ./Backend/safina-medusa
+      dockerfile: Dockerfile
+    container_name: safina-medusa-backend
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    environment:
+      NODE_ENV: production
+      PORT: 9000
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-medusa-safina}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-safina_dev_jwt_secret_change_in_production}
+      COOKIE_SECRET: ${COOKIE_SECRET:-safina_dev_cookie_secret_change_in_production}
+      STORE_CORS: ${STORE_CORS:-http://localhost:3000}
+      ADMIN_CORS: ${ADMIN_CORS:-http://localhost:9000,http://localhost:7001}
+      AUTH_CORS: ${AUTH_CORS:-http://localhost:3000,http://localhost:9000}
+      CHATBOT_URL: http://chatbot:8001
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-info@safinacarpets.com}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Safina Carpets}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chatbot:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  storefront:
+    build:
+      context: ./Frontend/next-storefront
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_MEDUSA_BACKEND_URL: ${NEXT_PUBLIC_MEDUSA_BACKEND_URL:-http://localhost:9000}
+        NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-http://localhost:3000}
+    container_name: safina-storefront
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_MEDUSA_BACKEND_URL: ${NEXT_PUBLIC_MEDUSA_BACKEND_URL:-http://localhost:9000}
+      NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
+      NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-http://localhost:3000}
+      VISUALIZER_API_URL: http://visualizer:8000
+      VISDECK_ORIGINS: ${VISDECK_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    depends_on:
+      medusa:
+        condition: service_healthy
+      visualizer:
+        condition: service_healthy
 
 volumes:
   postgres_data:
   redis_data:
   visualizer_images:
+  chatbot_chroma:

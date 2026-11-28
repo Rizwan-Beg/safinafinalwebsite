@@ -3,12 +3,15 @@ import CatalogNew from "../../components/Shop/CatalogNew";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
-  title: "Exclusive Handcrafted Carpet Collection | Safina Carpets",
+  title: "Exclusive Handcrafted Carpet Collection",
   description:
-    "Explore Safina Carpets' curated catalog of authentic, hand-knotted Persian, Oriental, and contemporary luxury rugs. Filter by size, material, weave, and heritage collection.",
+    "Explore Safina Carpets' curated catalog of authentic, hand-knotted Persian, Oriental, and contemporary luxury rugs. Filter by size, room, material, weave, and colour.",
+  alternates: { canonical: "/catalog" },
   openGraph: {
     title: "Safina Carpets Catalog | Luxury Handcrafted Rugs",
-    description: "Browse the full catalog of handcrafted luxury rugs, woven by master artisans.",
+    description:
+      "Browse the full catalog of handcrafted luxury rugs, woven by master artisans.",
+    url: "/catalog",
   },
 };
 

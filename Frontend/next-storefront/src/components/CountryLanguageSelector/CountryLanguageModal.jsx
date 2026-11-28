@@ -10,14 +10,34 @@ const CountryLanguageModal = () => {
   return (
     <AnimatePresence>
       {isSelectorOpen && (
-        <div className="absolute bottom-full left-0 mb-2 z-[101]">
-          <motion.div 
+        <div
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/45 backdrop-blur-[1px] p-4"
+          onClick={closeSelector}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select region and currency"
+        >
+          <motion.div
             initial={{ opacity: 0, y: 10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.2 }}
-            className="w-[220px] max-h-[90vh] bg-white rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-gray-100 flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[280px] max-h-[80vh] bg-white rounded-sm shadow-2xl border border-black/10 flex flex-col overflow-hidden"
           >
+            <div className="px-4 py-3 border-b border-black/8 flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-[0.2em] text-[#7A0C13] font-semibold">
+                Select Region & Currency
+              </span>
+              <button
+                type="button"
+                onClick={closeSelector}
+                aria-label="Close region selector"
+                className="p-1 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
 
             {/* List */}
             <div className="flex-1 overflow-y-auto custom-scrollbar py-2">
@@ -44,12 +64,6 @@ const CountryLanguageModal = () => {
               </div>
             </div>
             
-            <button 
-              onClick={closeSelector}
-              className="absolute top-2 right-2 p-1 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-            >
-              <X size={14} />
-            </button>
           </motion.div>
         </div>
       )}

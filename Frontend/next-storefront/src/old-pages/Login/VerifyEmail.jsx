@@ -29,7 +29,7 @@ const VerifyEmail = () => {
         setMessage(data.message);
         // Redirect to login page after a delay
         setTimeout(() => {
-          navigate("/login");
+          navigate.push("/login");
         }, 3000);
       } catch (err) {
         setStatus("error");

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Oversized Island Rug -->
+  <rect x="85" y="72" width="430" height="338" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- L-Shaped Sectional Sofa (all legs on rug) -->
+  <path d="M 62 35 L 408 35 L 408 148 L 178 148 L 178 272 L 62 272 Z" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <rect x="62" y="35" width="346" height="22" rx="3" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="62" y="35" width="22" height="237" rx="3" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <line x1="178" y1="57" x2="178" y2="148" stroke="#181818" stroke-width="2.5"/>
+  <line x1="292" y1="57" x2="292" y2="148" stroke="#181818" stroke-width="2.5"/>
+  <line x1="84" y1="165" x2="178" y2="165" stroke="#181818" stroke-width="2.5"/>
+  <!-- Coffee Table -->
+  <rect x="215" y="178" width="142" height="72" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <!-- Right Armchair (on rug) -->
+  <rect x="422" y="175" width="122" height="122" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <rect x="522" y="175" width="22" height="122" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="422" y="175" width="122" height="22" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="422" y="275" width="122" height="22" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Accent Plant -->
+  <circle cx="170" cy="340" r="24" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+</svg>
+

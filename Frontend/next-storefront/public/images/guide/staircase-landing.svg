@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Upper Landing Perimeter -->
+  <rect x="80" y="55" width="440" height="340" fill="#ffffff" stroke="#181818" stroke-width="4"/>
+  <!-- Centered Landing Rug -->
+  <rect x="145" y="105" width="310" height="190" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Stairway Steps Entering from Bottom -->
+  <rect x="210" y="325" width="180" height="70" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <line x1="210" y1="348" x2="390" y2="348" stroke="#181818" stroke-width="2.5"/>
+  <line x1="210" y1="372" x2="390" y2="372" stroke="#181818" stroke-width="2.5"/>
+  <!-- Accent Bench at Top Wall -->
+  <rect x="220" y="65" width="160" height="28" rx="4" fill="#ffffff" stroke="#181818" stroke-width="2.5"/>
+</svg>
+

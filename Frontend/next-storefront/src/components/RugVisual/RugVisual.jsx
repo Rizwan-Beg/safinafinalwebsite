@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Sparkles, BrainCircuit } from 'lucide-react';
 
@@ -16,7 +17,7 @@ const slides = [rugdining5, rugdining2, rugdining4, rugdining3, rugdining1];
 // Visualizer Container removed as we route directly now
 
 const RugVisual = () => {
-  const router = require('next/navigation').useRouter();
+  const router = useRouter();
   const [currentSlide, setCurrentSlide] = useState(0);
   const timeoutRef = useRef(null);
 
@@ -51,7 +52,7 @@ const RugVisual = () => {
     <section className="relative py-20 md:py-28 flex items-center overflow-hidden">
       {/* Background with Parallax effect */}
       <div 
-        className="absolute inset-0 z-0 bg-fixed bg-center bg-cover"
+        className="absolute inset-0 z-0 md:bg-fixed bg-center bg-cover"
         style={{
           backgroundImage: `url(${rugvisualbg.src || rugvisualbg})`,
         }}
@@ -83,16 +84,17 @@ const RugVisual = () => {
         <div className='flex flex-col lg:flex-row items-center gap-16'>
           {/* Slider */}
           <motion.div 
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 1 }}
+            transition={{ duration: 0.9 }}
             className='relative w-full lg:w-7/12 aspect-[16/10] overflow-hidden bg-shibumi-black/20 border border-white/10'
           >
             <AnimatePresence initial={false}>
               <motion.img
                 key={currentSlide}
                 src={slides[currentSlide].src || slides[currentSlide]}
+                alt={`Safina Carpets dining room rug visualization ${currentSlide + 1}`}
                 variants={variants}
                 initial="enter"
                 animate="center"
@@ -107,14 +109,18 @@ const RugVisual = () => {
             
             <div className="absolute inset-0 flex items-center justify-between px-4 z-20 pointer-events-none">
               <button 
+                type="button"
+                aria-label="Previous room preview"
                 onClick={() => setSlide(currentSlide === 0 ? slides.length - 1 : currentSlide - 1)} 
-                className='p-4 bg-white/10 backdrop-blur-md text-white hover:bg-white hover:text-shibumi-black transition-all rounded-full pointer-events-auto border border-white/20'
+                className='p-4 bg-white/10 backdrop-blur-md text-white hover:bg-white hover:text-shibumi-black transition-all rounded-full pointer-events-auto border border-white/20 cursor-pointer'
               >
                 <ArrowLeft size={24} strokeWidth={1} />
               </button>
               <button 
+                type="button"
+                aria-label="Next room preview"
                 onClick={() => setSlide(currentSlide === slides.length - 1 ? 0 : currentSlide + 1)} 
-                className='p-4 bg-white/10 backdrop-blur-md text-white hover:bg-white hover:text-shibumi-black transition-all rounded-full pointer-events-auto border border-white/20'
+                className='p-4 bg-white/10 backdrop-blur-md text-white hover:bg-white hover:text-shibumi-black transition-all rounded-full pointer-events-auto border border-white/20 cursor-pointer'
               >
                 <ArrowRight size={24} strokeWidth={1} />
               </button>
@@ -124,8 +130,10 @@ const RugVisual = () => {
               {slides.map((_, index) => (
                 <button
                   key={index}
+                  type="button"
+                  aria-label={`View room preview ${index + 1}`}
                   onClick={() => setSlide(index)}
-                  className={`w-1.5 h-1.5 rounded-full transition-all duration-500 ${
+                  className={`w-1.5 h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
                     currentSlide === index ? 'bg-white w-8' : 'bg-white/40 hover:bg-white/60'
                   }`}
                 />
@@ -135,10 +143,10 @@ const RugVisual = () => {
 
           {/* Content */}
           <motion.div 
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 1, delay: 0.3 }}
+            transition={{ duration: 0.9, delay: 0.2 }}
             className='w-full lg:w-5/12 text-center lg:text-left space-y-8'
           >
             <div className='inline-flex items-center gap-3 px-4 py-2 bg-white/5 border border-white/10 backdrop-blur-sm rounded-full text-shibumi-accent-warm text-xs font-light tracking-[0.2em] uppercase'>

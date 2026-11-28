@@ -31,12 +31,13 @@ export const GET = async (
   const visualizerModuleService = req.scope.resolve(VISUALIZER_MODULE)
   const customerId = req.query.customer_id as string
 
-  const filters: any = {}
-  if (customerId) {
-    filters.customer_id = customerId
+  if (!customerId) {
+    return res.status(400).json({ error: "customer_id is required" })
   }
 
-  const results = await visualizerModuleService.listVisualizerResults(filters)
+  const results = await visualizerModuleService.listVisualizerResults({
+    customer_id: customerId,
+  })
 
   res.json({
     visualizations: results,

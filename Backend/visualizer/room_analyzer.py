@@ -70,10 +70,14 @@ def get_segformer_fallback():
             _SEGFORMER_MODEL = SegformerForSemanticSegmentation.from_pretrained(model_id).to(CPU_DEVICE).eval()
     return _SEGFORMER_PROCESSOR, _SEGFORMER_MODEL
 
-# Verified furniture names in ADE20K vocabulary
+# Verified furniture names and interior objects in ADE20K vocabulary
 FURNITURE_LABEL_KEYWORDS = [
     "chair", "table", "desk", "sofa", "bed", "cabinet", "shelf", "bookcase",
-    "armchair", "coffee table", "bench", "swivel chair", "stool", "ottoman", "chest"
+    "armchair", "coffee table", "bench", "swivel chair", "stool", "ottoman", "chest",
+    "cushion", "pillow", "blanket", "quilt", "cloth", "tray", "box", "vase",
+    "flower", "plant", "pot", "tv", "television", "screen", "stand", "console",
+    "sideboard", "credenza", "counter", "buffet", "clock", "book", "wardrobe",
+    "footstool", "pouf", "drawer", "pedestal", "seat"
 ]
 
 def analyze_room_image(
@@ -109,9 +113,18 @@ def analyze_room_image(
     actual_floor_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
     existing_rug_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
     base_furniture_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
+    wall_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
+    upper_structure_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
 
     detected_instances = []
     used_fallback = False
+
+    GROUND_LABEL_KEYWORDS = [
+        "floor", "flooring", "earth", "ground", "path", "stage", "platform", "land"
+    ]
+    UPPER_STRUCTURE_KEYWORDS = [
+        "ceiling", "window", "curtain", "blind", "painting", "picture", "light", "lamp", "door", "chandelier", "sconce"
+    ]
 
     try:
         oneformer_proc, oneformer_model = get_oneformer()
@@ -132,11 +145,16 @@ def analyze_room_image(
             if area < 30:
                 continue
 
-            if "floor" in label_name:
+            if any(g in label_name for g in GROUND_LABEL_KEYWORDS):
                 actual_floor_mask = cv2.bitwise_or(actual_floor_mask, seg_mask)
             elif "rug" in label_name or "carpet" in label_name:
                 existing_rug_mask = cv2.bitwise_or(existing_rug_mask, seg_mask)
-            elif any(k in label_name for k in FURNITURE_LABEL_KEYWORDS):
+            elif "wall" in label_name:
+                wall_mask = cv2.bitwise_or(wall_mask, seg_mask)
+            elif any(u in label_name for u in UPPER_STRUCTURE_KEYWORDS):
+                upper_structure_mask = cv2.bitwise_or(upper_structure_mask, seg_mask)
+            else:
+                # All other detected instances are furniture, seating, cushions, decor, or consoles
                 y_idx, x_idx = np.where(seg_mask > 0)
                 if len(y_idx):
                     y_min, y_max = int(y_idx.min()), int(y_idx.max())
@@ -164,13 +182,18 @@ def analyze_room_image(
         upsampled = torch.nn.functional.interpolate(logits, size=(orig_h, orig_w), mode="bilinear", align_corners=False)
         seg_map = upsampled.argmax(dim=1)[0].numpy()
 
+        GROUND_CLASSES = [3, 13, 28, 52, 94, 101]
         CLASS_FLOOR = 3
         CLASS_RUG = 28
         VERIFIED_CLASSES = [7, 10, 15, 19, 23, 30, 33, 36, 42, 64, 65, 75, 76, 85]
+        WALL_CLASSES = [0]
+        UPPER_CLASSES = [5, 8, 18, 22, 25]
 
-        actual_floor_mask = (seg_map == CLASS_FLOOR).astype(np.uint8)
+        actual_floor_mask = np.isin(seg_map, [c for c in GROUND_CLASSES if c != CLASS_RUG]).astype(np.uint8)
         existing_rug_mask = (seg_map == CLASS_RUG).astype(np.uint8)
         base_furniture_mask = np.isin(seg_map, VERIFIED_CLASSES).astype(np.uint8)
+        wall_mask = np.isin(seg_map, WALL_CLASSES).astype(np.uint8)
+        upper_structure_mask = np.isin(seg_map, UPPER_CLASSES).astype(np.uint8)
 
         num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(base_furniture_mask)
         for lbl in range(1, num_labels):
@@ -189,7 +212,63 @@ def analyze_room_image(
                     "mask": (labels == lbl).astype(np.uint8)
                 })
 
-    # 2. Separate Ground & Traversable Plane
+    # 2. Distant Floor Recovery & Continuous Ground Plane Fusion
+    # In distant room regions (near windows, furniture bases, and background), OneFormer frequently
+    # misclassifies overexposed floor (window glare) or shadowed floor (under furniture) as wall or unassigned.
+    # We topologically and photometrically recover these regions to form a continuous floor plane.
+
+    # Identify hard upper structures that can NEVER be floor (upper vertical walls, ceilings, windows, drapes)
+    num_w, w_labels, w_stats, _ = cv2.connectedComponentsWithStats(wall_mask)
+    true_wall_obstacle = np.zeros((orig_h, orig_w), dtype=np.uint8)
+    for wid in range(1, num_w):
+        w_top = w_stats[wid, cv2.CC_STAT_TOP]
+        # Wall components connecting into the upper room are true vertical wall structures
+        if w_top < int(orig_h * 0.46):
+            true_wall_obstacle[w_labels == wid] = 1
+
+    hard_upper_obstacles = cv2.bitwise_or(true_wall_obstacle, upper_structure_mask)
+    # Ensure lower ground is not blocked by hanging chandeliers or lights
+    hard_upper_obstacles[int(orig_h * 0.72):, :] = 0
+
+    # Distant candidate zone: lower/mid room space where floor could reside
+    candidate_zone = np.zeros((orig_h, orig_w), dtype=np.uint8)
+    candidate_zone[int(orig_h * 0.38):, :] = 1
+    candidate_floor = cv2.bitwise_and(candidate_zone, cv2.bitwise_not(hard_upper_obstacles * 255))
+    candidate_floor = cv2.bitwise_and(candidate_floor, cv2.bitwise_not(base_furniture_mask * 255))
+
+    # Geodesic chromatic propagation from verified floor seed into candidate floor
+    raw_ground_seed = cv2.bitwise_or(actual_floor_mask, existing_rug_mask)
+    if raw_ground_seed.sum() > (total_pixels * 0.02):
+        # Extract chromatic profile of verified foreground floor in Lab space
+        img_lab = cv2.cvtColor(img_cv, cv2.COLOR_BGR2LAB)
+        # Sample lower third where confidence is highest
+        fg_sample_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
+        fg_sample_mask[int(orig_h * 0.65):, :] = 1
+        fg_floor_samples = cv2.bitwise_and(raw_ground_seed, fg_sample_mask)
+        
+        if fg_floor_samples.sum() > 200:
+            lab_a = img_lab[:, :, 1]
+            lab_b = img_lab[:, :, 2]
+            mean_a = float(np.mean(lab_a[fg_floor_samples > 0]))
+            mean_b = float(np.mean(lab_b[fg_floor_samples > 0]))
+            std_a = float(np.std(lab_a[fg_floor_samples > 0])) + 4.0
+            std_b = float(np.std(lab_b[fg_floor_samples > 0])) + 4.0
+
+            # Distance in chromaticity space (tolerant to brightness variations from glare and shadows)
+            chroma_dist_sq = ((lab_a.astype(np.float32) - mean_a) / std_a) ** 2 + ((lab_b.astype(np.float32) - mean_b) / std_b) ** 2
+            chroma_match = (chroma_dist_sq < 16.0).astype(np.uint8)
+            candidate_floor = cv2.bitwise_and(candidate_floor, chroma_match * 255)
+
+        # Morphological closing to seal tile grout lines and small shadows without expanding boundaries
+        kernel_close = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+        recovered_ground = cv2.morphologyEx(raw_ground_seed, cv2.MORPH_CLOSE, kernel_close)
+        # Small constrained expansion only in pure candidate floor free of all furniture
+        dil = cv2.dilate(recovered_ground, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
+        recovered_ground = cv2.bitwise_or(recovered_ground, cv2.bitwise_and(dil, (candidate_floor > 0).astype(np.uint8)))
+        # Strictly exclude all furniture and existing rugs
+        recovered_ground = cv2.bitwise_and(recovered_ground, cv2.bitwise_not(base_furniture_mask))
+        actual_floor_mask = cv2.bitwise_and(recovered_ground, cv2.bitwise_not(existing_rug_mask))
+
     traversable_ground_mask = cv2.bitwise_or(actual_floor_mask, existing_rug_mask)
     rug_pixel_count = int(existing_rug_mask.sum())
     floor_pixel_count = int(actual_floor_mask.sum())
@@ -246,7 +325,7 @@ def analyze_room_image(
                     "confidence": confidence
                 }
 
-    # 3. Robust Floor Quad & Horizon Ray Estimation
+    # 3. Robust Floor Quad & Horizon Ray Estimation (Calibrated to True Room Depth)
     if ground_pixel_count < (total_pixels * 0.05):
         horizon_y = 0.65
         near_y = 0.995
@@ -258,14 +337,15 @@ def analyze_room_image(
         far_right_x = float(x_vp + ray_R * (horizon_y - y_vp))
     else:
         y_indices, x_indices = np.where(traversable_ground_mask > 0)
-        horizon_y = float(np.percentile(y_indices, 6) / orig_h)
-        horizon_y = max(0.45, min(0.75, horizon_y))
-        near_y = float(np.percentile(y_indices, 98) / orig_h)
+        # Using 1.2th percentile prevents perspective compression from discarding distant floor
+        horizon_y = float(np.percentile(y_indices, 1.2) / orig_h)
+        horizon_y = max(0.38, min(0.68, horizon_y))
+        near_y = float(np.percentile(y_indices, 98.8) / orig_h)
         near_y = min(0.995, max(near_y, horizon_y + 0.18))
 
         # Roomvo-grade perspective ray convergence to central vanishing point
         x_vp = 0.50
-        y_vp = max(0.12, min(0.46, horizon_y - 0.22))
+        y_vp = max(0.12, min(0.44, horizon_y - 0.22))
         near_left_x = 0.02
         near_right_x = 0.98
 
@@ -295,10 +375,10 @@ def analyze_room_image(
         ]
 
     # Realistic Physical Room Floor Dimensions (metric feet)
-    # Calibrated to typical standing camera FOV (65 deg HFOV, 5 ft lens height)
+    # Calibrated to typical standing camera FOV (68 deg HFOV, 5 ft lens height)
     visible_height_ratio = near_y - horizon_y
-    est_depth_ft = max(11.5, min(14.5, round(visible_height_ratio * 21.0, 1)))
-    est_width_ft = max(10.5, min(13.0, round(est_depth_ft * (orig_w / orig_h) * 0.68, 1)))
+    est_depth_ft = max(11.5, min(16.5, round(visible_height_ratio * 34.0, 1)))
+    est_width_ft = max(12.5, min(17.5, round(est_depth_ft * (orig_w / orig_h) * 0.65, 1)))
     floor_size = {"widthFt": est_width_ft, "depthFt": est_depth_ft}
 
     # Metric floor homography
@@ -377,27 +457,26 @@ def analyze_room_image(
     if candidate_boxes:
         try:
             sam_proc, sam_model = get_sam()
-            # Process in batches of up to 6 boxes
-            for b_start in range(0, min(len(candidate_boxes), 18), 6):
-                chunk = candidate_boxes[b_start:b_start + 6]
-                s_inputs = sam_proc(pil_img, input_boxes=[chunk], return_tensors="pt").to(CPU_DEVICE)
-                with torch.no_grad():
-                    s_outputs = sam_model(**s_inputs)
+            # Process top candidate boxes in a single optimized pass
+            chunk = candidate_boxes[:8]
+            s_inputs = sam_proc(pil_img, input_boxes=[chunk], return_tensors="pt").to(CPU_DEVICE)
+            with torch.no_grad():
+                s_outputs = sam_model(**s_inputs)
 
-                masks = sam_proc.post_process_masks(
-                    s_outputs.pred_masks.cpu(),
-                    s_inputs["original_sizes"].cpu(),
-                    s_inputs["reshaped_input_sizes"].cpu()
-                )[0]
-                iou_scores = s_outputs.iou_scores.cpu()[0]
+            masks = sam_proc.post_process_masks(
+                s_outputs.pred_masks.cpu(),
+                s_inputs["original_sizes"].cpu(),
+                s_inputs["reshaped_input_sizes"].cpu()
+            )[0]
+            iou_scores = s_outputs.iou_scores.cpu()[0]
 
-                for b_idx, box in enumerate(chunk):
-                    best_idx = torch.argmax(iou_scores[b_idx]).item()
-                    m_np = masks[b_idx, best_idx].numpy().astype(np.uint8)
-                    x1, y1, x2, y2 = box
-                    box_clip = np.zeros_like(m_np)
-                    box_clip[y1:y2, x1:x2] = 1
-                    sam_furn_mask = cv2.bitwise_or(sam_furn_mask, (m_np * box_clip).astype(np.uint8))
+            for b_idx, box in enumerate(chunk):
+                best_idx = torch.argmax(iou_scores[b_idx]).item()
+                m_np = masks[b_idx, best_idx].numpy().astype(np.uint8)
+                x1, y1, x2, y2 = box
+                box_clip = np.zeros_like(m_np)
+                box_clip[y1:y2, x1:x2] = 1
+                sam_furn_mask = cv2.bitwise_or(sam_furn_mask, (m_np * box_clip).astype(np.uint8))
         except Exception as sam_err:
             print(f"[RoomIQ] SAM refinement warning: {sam_err}")
 
@@ -439,6 +518,9 @@ def analyze_room_image(
     for cnt in contours:
         cv2.drawContours(clean_furn, [cnt], -1, 255, -1)
 
+    # Enforce strict non-floor subtraction: floor mask must never penetrate furniture
+    actual_floor_mask = cv2.bitwise_and(actual_floor_mask, cv2.bitwise_not((clean_furn > 128).astype(np.uint8)))
+
     # Save occlusion mask PNG (255 = foreground furniture, 0 = floor/rug)
     mask_id = uuid.uuid4().hex
     mask_filename = f"mask_{mask_id}.png"
@@ -458,24 +540,26 @@ def analyze_room_image(
     for scnt in support_contours:
         if cv2.contourArea(scnt) > 400:
             cv2.drawContours(floor_support, [scnt], -1, 255, -1)
-    # Strictly zero out anything above the horizon line (walls, windows, ceiling)
-    horizon_px = max(0, int((horizon_y - 0.02) * orig_h))
-    floor_support[:horizon_px, :] = 0
+    # Strictly zero out verified upper structural obstacles (walls, ceiling, upper windows)
+    floor_support[hard_upper_obstacles > 0] = 0
+    # Zero out only strictly above the true geometric ceiling limit (with safe perspective margin)
+    ceiling_limit_px = max(0, int((horizon_y - 0.04) * orig_h))
+    floor_support[:ceiling_limit_px, :] = 0
 
     support_filename = f"floor_support_{mask_id}.png"
     support_path = os.path.join(OUTPUT_DIR, support_filename)
     Image.fromarray(floor_support, mode="L").save(support_path, format="PNG")
 
-    # 6. Room Classification
+    # 6. Room Classification (Living room with sofa prioritized over incidental tables/stools)
     furn_labels_str = " ".join([inst["label"] for inst in detected_instances])
-    if "desk" in furn_labels_str or "swivel chair" in furn_labels_str or "bookcase" in furn_labels_str:
-        room_type = "study_room"
+    if "sofa" in furn_labels_str or "couch" in furn_labels_str or "armchair" in furn_labels_str:
+        room_type = "living_room"
     elif "bed" in furn_labels_str:
         room_type = "bedroom"
+    elif "desk" in furn_labels_str or "swivel chair" in furn_labels_str or "bookcase" in furn_labels_str:
+        room_type = "study_room"
     elif "dining" in furn_labels_str or ("table" in furn_labels_str and "chair" in furn_labels_str):
         room_type = "dining_room"
-    elif "sofa" in furn_labels_str or "armchair" in furn_labels_str or "couch" in furn_labels_str:
-        room_type = "living_room"
     else:
         room_type = "living_room"
 
@@ -486,6 +570,29 @@ def analyze_room_image(
         rug_x, rug_z = unproject_uv_to_floor(cu, cv_coord)
         suggested_rot = existing_rug_data["orientation_deg"]
         placement_reason = "Aligned directly with existing rug placement on room floor."
+    elif room_type == "living_room":
+        sofa_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
+        for inst in detected_instances:
+            if "sofa" in inst["label"] or "couch" in inst["label"]:
+                sofa_mask = cv2.bitwise_or(sofa_mask, inst["mask"])
+        sy_indices, sx_indices = np.where(sofa_mask > 0)
+        if len(sy_indices):
+            sofa_cu = float(sx_indices.mean() / orig_w)
+            # If sofa is on the left side, center rug between sofa and opposite side
+            if sofa_cu < 0.35:
+                rug_x = est_width_ft * 0.46
+            elif sofa_cu > 0.65:
+                rug_x = est_width_ft * 0.54
+            else:
+                rug_x = est_width_ft * 0.50
+            # Place the rug centered on the open floor depth (avoiding camera near edge)
+            rug_z = est_depth_ft * 0.48
+            placement_reason = "Centered on open floor space in front of sofa seating."
+        else:
+            rug_x = est_width_ft / 2.0
+            rug_z = est_depth_ft * 0.46
+            placement_reason = "Centered on open living room floor."
+
     elif room_type == "dining_room":
         dining_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
         for inst in detected_instances:
@@ -517,22 +624,6 @@ def analyze_room_image(
             rug_z = est_depth_ft * 0.40
         placement_reason = "Anchored beneath executive desk and chair for unified workspace framing."
 
-    elif room_type == "living_room":
-        sofa_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
-        for inst in detected_instances:
-            if "sofa" in inst["label"] or "couch" in inst["label"]:
-                sofa_mask = cv2.bitwise_or(sofa_mask, inst["mask"])
-        sy_indices, sx_indices = np.where(sofa_mask > 0)
-        if len(sy_indices):
-            cu = float(sx_indices.mean() / orig_w)
-            bottom_v = float(sy_indices.max() / orig_h)
-            rug_x, rug_z = unproject_uv_to_floor(cu, bottom_v)
-            rug_z = max(2.5, rug_z - 1.2)
-        else:
-            rug_x = est_width_ft / 2.0
-            rug_z = est_depth_ft * 0.40
-        placement_reason = "Tucked 1.2 ft under sofa front legs for a grounded seating layout."
-
     elif room_type == "bedroom":
         bed_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
         for inst in detected_instances:
@@ -551,13 +642,18 @@ def analyze_room_image(
 
     else:
         rug_x = est_width_ft / 2.0
-        rug_z = est_depth_ft * 0.42
+        rug_z = est_depth_ft * 0.46
         placement_reason = "Positioned centrally on visible floor space."
 
     # Standard default bounding frame
     rug_w, rug_h = 8.0, 10.0
-    rug_x = max(rug_w / 2.0 + 0.5, min(est_width_ft - rug_w / 2.0 - 0.5, rug_x))
-    rug_z = max(rug_h / 2.0 + 0.5, min(est_depth_ft - rug_h / 2.0 - 0.5, rug_z))
+    min_x_pad = min(1.0, est_width_ft * 0.08)
+    min_z_pad = min(1.0, est_depth_ft * 0.08)
+    rug_x = max(min_x_pad + rug_w / 2.0, min(est_width_ft - rug_w / 2.0 - min_x_pad, rug_x))
+    if est_depth_ft <= rug_h + 1.5:
+        rug_z = est_depth_ft * 0.48
+    else:
+        rug_z = max(rug_h / 2.0 + 0.8, min(est_depth_ft - rug_h / 2.0 - 0.5, rug_z))
 
     suggested_placement = {
         "x": round(float(rug_x), 2),
@@ -624,15 +720,30 @@ def analyze_room_image(
     Image.fromarray(debug_arr).save(debug_path, format="JPEG", quality=88)
 
     base = base_url.rstrip("/") + "/"
+    floor_confidence = round(float(ground_pixel_count / total_pixels), 3)
+
+    furn_labels_str = " ".join([inst["label"] for inst in detected_instances])
+    has_room_furniture = bool(any(k in furn_labels_str for k in ["sofa", "couch", "bed", "chair", "table", "desk", "bench", "cabinet"]))
+
+    # An image contains a floor for rug rendering if:
+    # 1. Ground/floor pixels >= 2%, OR
+    # 2. Existing rug detected, OR
+    # 3. Known indoor room furniture is present with visible ground space (>= 0.8%)
+    floor_detected = bool(ground_pixel_count >= (total_pixels * 0.02) or has_existing_rug or (has_room_furniture and ground_pixel_count >= (total_pixels * 0.008)))
+    is_valid_room = floor_detected
+
     response_data = {
-        "room_type": room_type,
+        "is_valid_room": is_valid_room,
+        "floor_detected": floor_detected,
+        "floor_confidence": floor_confidence,
+        "rejection_reason": "No visible floor or room space was detected in this image. Please upload a clear photo of an indoor room showing the floor." if not is_valid_room else None,
+        "room_type": room_type if is_valid_room else "Unknown Space",
         "floor_quad": floor_quad,
         "visible_floor_polygon": visible_floor_polygon,
         "floor_size": floor_size,
         "is_visual_estimate": True,
         "is_metric_calibrated": False,
         "scale_confidence": "uncalibrated_estimate",
-        "floor_confidence": round(float(ground_pixel_count / total_pixels), 3),
         "measurement_note": "Perspective quad estimated via 2D vanishing-ray convergence from visible floor boundaries. Direct rug overlay preserves authentic room photograph and actual product dimensions.",
         "existing_rug": existing_rug_data,
         "detected_furniture": {

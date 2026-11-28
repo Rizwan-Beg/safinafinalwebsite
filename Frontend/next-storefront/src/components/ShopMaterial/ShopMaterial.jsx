@@ -5,19 +5,21 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRouter as useNavigate } from "next/navigation";
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
+import { useCms } from '../../context/CmsContext';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
 }
 
 const fallbackCards = [
-  { name: "Hand Made", image: "/handmade.png", description: "Authentic hand-knotted masterpieces, crafted with centuries-old techniques." },
-  { name: "Staple", image: "/staple.png", description: "Durable and beautiful everyday rugs for contemporary living spaces." },
-  { name: "Machine Made", image: "/machinemade.png", description: "Precision crafted for modern living with consistent quality and style." },
+  { name: "Wool", image: "/handmade.png", description: "Authentic hand-knotted New Zealand and mountain wool, spun for decades of durability." },
+  { name: "Silk", image: "/staple.png", description: "Lustrous botanical and mulberry silk carpets with remarkable patina and detail." },
+  { name: "Wool & Silk", image: "/machinemade.png", description: "Harmonious wool foundations highlighted by silk motifs that catch natural light." },
 ];
 
 const ShopMaterial = () => {
-  const [materials, setMaterials] = useState([]);
+  const { homepage } = useCms();
+  const [materials, setMaterials] = useState(fallbackCards);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [cardsPerView, setCardsPerView] = useState(3);
   const navigate = useNavigate();
@@ -25,20 +27,12 @@ const ShopMaterial = () => {
   const containerRef = useRef(null);
 
   useEffect(() => {
-    const baseUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
-    fetch(`${baseUrl}/api/materials`)
-      .then(res => {
-        if (!res.ok) throw new Error("Not found");
-        return res.json();
-      })
-      .then(data => {
-        if (data && data.length > 0) setMaterials(data);
-        else setMaterials(fallbackCards);
-      })
-      .catch(err => {
-        setMaterials(fallbackCards);
-      });
-  }, []);
+    if (homepage?.shopMaterial?.materials?.length) {
+      setMaterials(homepage.shopMaterial.materials);
+    } else {
+      setMaterials(fallbackCards);
+    }
+  }, [homepage]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -84,7 +78,7 @@ const ShopMaterial = () => {
   };
 
   const handleClick = (materialName) => {
-    navigate(`/catalog?material=${materialName}`);
+    navigate.push(`/catalog?material=${encodeURIComponent(materialName)}`);
   };
 
   return (
@@ -137,21 +131,25 @@ const ShopMaterial = () => {
         <div className="relative group">
           {/* Navigation Arrows */}
           <button 
+            type="button"
+            aria-label="Previous materials"
             onClick={prevSlide}
-            className="absolute -left-4 md:-left-8 top-1/2 -translate-y-1/2 z-20 bg-white/80 backdrop-blur-md shadow-2xl text-shibumi-black p-5 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-500 hover:bg-shibumi-maroon hover:text-white border border-shibumi-black/5"
+            className="absolute left-2 md:-left-6 top-1/2 -translate-y-1/2 z-20 bg-white/90 backdrop-blur-md shadow-xl text-shibumi-black p-3.5 md:p-4 rounded-full opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all duration-500 hover:bg-shibumi-maroon hover:text-white border border-shibumi-black/5 cursor-pointer"
           >
-            <ChevronLeft size={20} />
+            <ChevronLeft size={18} />
           </button>
           
           <button 
+            type="button"
+            aria-label="Next materials"
             onClick={nextSlide}
-            className="absolute -right-4 md:-right-8 top-1/2 -translate-y-1/2 z-20 bg-white/80 backdrop-blur-md shadow-2xl text-shibumi-black p-5 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-500 hover:bg-shibumi-maroon hover:text-white border border-shibumi-black/5"
+            className="absolute right-2 md:-right-6 top-1/2 -translate-y-1/2 z-20 bg-white/90 backdrop-blur-md shadow-xl text-shibumi-black p-3.5 md:p-4 rounded-full opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all duration-500 hover:bg-shibumi-maroon hover:text-white border border-shibumi-black/5 cursor-pointer"
           >
-            <ChevronRight size={20} />
+            <ChevronRight size={18} />
           </button>
 
           {/* Carousel Container */}
-          <div className="overflow-hidden px-2">
+          <div className="overflow-hidden px-1 sm:px-2">
             <div 
               className="flex transition-transform duration-1000 cubic-bezier(0.16, 1, 0.3, 1)"
               style={{ transform: `translateX(-${currentSlide * (100 / cardsPerView)}%)` }}
@@ -159,7 +157,7 @@ const ShopMaterial = () => {
               {materials.map((material, index) => (
                 <motion.div 
                   key={index} 
-                  className="px-6 flex-shrink-0"
+                  className="px-2 sm:px-4 md:px-6 flex-shrink-0"
                   style={{ width: `${100 / cardsPerView}%` }}
                   onClick={() => handleClick(material.name)}
                   initial={{ opacity: 0, y: 30 }}
@@ -167,7 +165,7 @@ const ShopMaterial = () => {
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.1, duration: 0.8 }}
                 >
-                  <div className="group cursor-pointer bg-white overflow-hidden rounded-[2.5rem] shadow-[0_10px_40px_rgba(0,0,0,0.03)] hover:shadow-[0_30px_70px_rgba(0,0,0,0.1)] transition-all duration-700 hover:-translate-y-4">
+                  <div className="group cursor-pointer bg-white overflow-hidden rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.03)] hover:shadow-[0_30px_70px_rgba(0,0,0,0.1)] transition-all duration-700 hover:-translate-y-3">
                     <div className="aspect-[4/5] overflow-hidden">
                       <img 
                         src={material.image} 
@@ -175,7 +173,7 @@ const ShopMaterial = () => {
                         className="w-full h-full object-cover grayscale-[20%] group-hover:grayscale-0 transition-all duration-[1.5s] ease-out group-hover:scale-110"
                       />
                     </div>
-                    <div className="p-10 space-y-6">
+                    <div className="p-6 sm:p-8 lg:p-10 space-y-4 sm:space-y-6">
                       <div className="space-y-3">
                         <h3 className="font-display text-3xl text-shibumi-black group-hover:text-shibumi-maroon transition-colors duration-500">
                           {material.name}

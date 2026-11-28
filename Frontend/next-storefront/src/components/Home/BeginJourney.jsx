@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Mail, Phone, Send } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useCms } from '../../context/CmsContext';
 
-const aboutConfig = {
+const defaultAboutConfig = {
   sections: [
     {
       tag: "Heritage",
@@ -30,15 +32,15 @@ const aboutConfig = {
   ],
 };
 
-const contactConfig = {
+const defaultContactConfig = {
   heading: "Begin Your Journey",
   description: "Whether you're seeking a specific piece, need design consultation, or simply wish to learn more about our collection, we invite you to connect with us.",
   locationLabel: "Showroom",
-  location: "Safina Carpets Atelier, New Delhi, India",
+  location: "Safina Atelier & Heritage Center, Bhadohi & New Delhi, India",
   emailLabel: "Email",
-  email: "concierge@safinacarpets.com",
+  email: "safinacarpets@yahoo.com",
   phoneLabel: "Phone",
-  phone: "+91 98765 43210",
+  phone: "+91 99536 62052",
   formFields: {
     nameLabel: "Name",
     namePlaceholder: "Your full name",
@@ -66,7 +68,7 @@ const AboutSection = ({ id, image, contentBg, textColor, reverse, children }) =>
           observer.unobserve(entry.target);
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.05 }
     );
 
     if (sectionRef.current) {
@@ -85,7 +87,7 @@ const AboutSection = ({ id, image, contentBg, textColor, reverse, children }) =>
       {/* Image Side */}
       <div className="w-full lg:w-3/5 min-h-[360px] lg:min-h-[600px] xl:min-h-[700px]">
         <div
-          className="w-full h-full bg-cover bg-center bg-fixed bg-no-repeat"
+          className="w-full h-full bg-cover bg-center md:bg-fixed bg-no-repeat"
           style={{ backgroundImage: `url(${image})` }}
         />
       </div>
@@ -108,6 +110,16 @@ const AboutSection = ({ id, image, contentBg, textColor, reverse, children }) =>
 };
 
 const BeginJourney = () => {
+  const { homepage } = useCms();
+  const aboutConfig = {
+    sections: homepage?.beginJourney?.aboutSections?.length
+      ? homepage.beginJourney.aboutSections
+      : defaultAboutConfig.sections,
+  };
+  const contactConfig = {
+    ...defaultContactConfig,
+    ...(homepage?.beginJourney?.contact || {}),
+  };
   const contactRef = useRef(null);
   const [isContactVisible, setIsContactVisible] = useState(false);
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
@@ -122,7 +134,7 @@ const BeginJourney = () => {
           observer.unobserve(entry.target);
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.05 }
     );
 
     if (contactRef.current) {
@@ -132,15 +144,36 @@ const BeginJourney = () => {
     return () => observer.disconnect();
   }, []);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) return;
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const medusaUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
+      const res = await fetch(`${medusaUrl}/store/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
+        },
+        body: JSON.stringify({
+          type: "contact",
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          message: formData.message.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Unable to send your message right now.");
       setIsSubmitted(true);
       setFormData({ name: '', email: '', message: '' });
+      toast.success("Message received. Our concierge will respond shortly.");
       setTimeout(() => setIsSubmitted(false), 5000);
-    }, 1500);
+    } catch (err) {
+      toast.error(err?.message || "Could not send message. Please email us directly.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

@@ -76,8 +76,8 @@ export type PlacedRug = {
 
 export function defaultFloorQuad(): FloorQuad {
   return {
-    farLeft: { x: 0.31, y: 0.67 },
-    farRight: { x: 0.69, y: 0.67 },
+    farLeft: { x: 0.286, y: 0.66 },
+    farRight: { x: 0.714, y: 0.66 },
     nearRight: { x: 0.98, y: 0.995 },
     nearLeft: { x: 0.02, y: 0.995 },
   };
@@ -100,6 +100,36 @@ export function coverLayout(
     canvasW,
     canvasH,
   };
+}
+
+export function containLayout(
+  canvasW: number,
+  canvasH: number,
+  imgW: number,
+  imgH: number
+): ImageLayout {
+  const s = Math.min(canvasW / imgW, canvasH / imgH);
+  const w = imgW * s;
+  const h = imgH * s;
+  return {
+    x: (canvasW - w) / 2,
+    y: (canvasH - h) / 2,
+    w,
+    h,
+    canvasW,
+    canvasH,
+  };
+}
+
+export function fitRoomLayout(
+  canvasW: number,
+  canvasH: number,
+  imgW: number,
+  imgH: number
+): ImageLayout {
+  // Always contain the full room photo so walls, furniture, and foreground floor up to the
+  // camera edge remain visible and coverable on every desktop and mobile aspect ratio.
+  return containLayout(canvasW, canvasH, imgW, imgH);
 }
 
 export function imageToCanvas(p: Vec2, layout: ImageLayout): Vec2 {
@@ -390,8 +420,14 @@ export function rotate2(p: Vec2, ang: number): Vec2 {
  * [nearLeft, nearRight, farRight, farLeft]
  */
 export function rugFloorCornersM(rug: PlacedRug): Vec2[] {
-  const hw = rug.widthM / 2.0;
-  const hl = rug.lengthM / 2.0;
+  const hw = (Number.isFinite(rug.widthM) ? rug.widthM : (Number.isFinite(rug.w) ? rug.w * FT_TO_M : 1.5)) / 2.0;
+  const hl = (Number.isFinite(rug.lengthM) ? rug.lengthM : (Number.isFinite(rug.h) ? rug.h * FT_TO_M : 2.4)) / 2.0;
+  const x = Number.isFinite(rug.xM) ? rug.xM : (Number.isFinite(rug.x) ? rug.x * FT_TO_M : 2.0);
+  const z = Number.isFinite(rug.zM) ? rug.zM : (Number.isFinite(rug.z) ? rug.z * FT_TO_M : 2.0);
+  const rot = Number.isFinite(rug.rot) ? rug.rot : 0;
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+
   // Local rug coordinates centered at (0,0)
   const local: Vec2[] = [
     { x: -hw, y: -hl },
@@ -400,8 +436,10 @@ export function rugFloorCornersM(rug: PlacedRug): Vec2[] {
     { x: -hw, y: hl },
   ];
   return local.map((p) => {
-    const r = rotate2(p, rug.rot);
-    return { x: r.x + rug.xM, y: r.y + rug.zM };
+    return {
+      x: x + p.x * c - p.y * s,
+      y: z + p.x * s + p.y * c,
+    };
   });
 }
 
@@ -446,21 +484,66 @@ export function clampRugM(
   rug: PlacedRug,
   floorBoundsM: { widthM: number; depthM: number }
 ): PlacedRug {
-  const pad = 0.15; // 15 cm margin
-  const minX = rug.widthM / 2 + pad;
-  const maxX = Math.max(minX, floorBoundsM.widthM - rug.widthM / 2 - pad);
-  const minZ = rug.lengthM / 2 + pad;
-  const maxZ = Math.max(minZ, floorBoundsM.depthM - rug.lengthM / 2 - pad);
+  const pad = 0.02; // 2 cm margin so rugs can sit flush near the front wall and foreground edge
+  const rot = Number.isFinite(rug.rot) ? rug.rot : 0;
+  const c = Math.abs(Math.cos(rot));
+  const s = Math.abs(Math.sin(rot));
 
-  const clampedXM = Math.min(maxX, Math.max(minX, rug.xM));
-  const clampedZM = Math.min(maxZ, Math.max(minZ, rug.zM));
+  const rugW_M = Number.isFinite(rug.widthM) ? rug.widthM : (Number.isFinite(rug.w) ? rug.w * FT_TO_M : 1.5);
+  const rugL_M = Number.isFinite(rug.lengthM) ? rug.lengthM : (Number.isFinite(rug.h) ? rug.h * FT_TO_M : 2.4);
+
+  const halfEffectiveWidthM = (rugW_M * c + rugL_M * s) / 2.0;
+  const halfEffectiveLengthM = (rugW_M * s + rugL_M * c) / 2.0;
+
+  const fitMinX = halfEffectiveWidthM + pad;
+  const fitMaxX = floorBoundsM.widthM - halfEffectiveWidthM - pad;
+  // When the rug is wider than the calibrated floor bay, keep it centered while allowing natural lateral reach.
+  const flexX = Math.max(0.35, floorBoundsM.widthM * 0.40);
+  const minX = fitMinX <= fitMaxX ? fitMinX : Math.max(0.10, floorBoundsM.widthM / 2.0 - flexX);
+  const maxX = fitMinX <= fitMaxX ? fitMaxX : Math.min(floorBoundsM.widthM - 0.10, floorBoundsM.widthM / 2.0 + flexX);
+
+  const fitMinZ = halfEffectiveLengthM + pad;
+  const fitMaxZ = floorBoundsM.depthM - halfEffectiveLengthM - pad;
+  // For deep rugs (e.g. 10x14 or 12x18 in a shorter bay), allow extending to both far wall and camera edge;
+  // homogeneous clip-space rendering handles near vertices crossing behind w <= 0 safely.
+  const maxSafeNearOverhang = Math.max(2.4, floorBoundsM.depthM * 0.85);
+  const minZ = fitMinZ <= fitMaxZ
+    ? fitMinZ
+    : Math.max(floorBoundsM.depthM * 0.08, halfEffectiveLengthM - maxSafeNearOverhang);
+  const maxZ = fitMinZ <= fitMaxZ
+    ? fitMaxZ
+    : Math.max(minZ, floorBoundsM.depthM * 0.92);
+
+  // Synchronize input coordinates:
+  let inputXM = Number.isFinite(rug.xM) ? rug.xM : (Number.isFinite(rug.x) ? rug.x * FT_TO_M : floorBoundsM.widthM / 2.0);
+  let inputZM = Number.isFinite(rug.zM) ? rug.zM : (Number.isFinite(rug.z) ? rug.z * FT_TO_M : floorBoundsM.depthM / 2.0);
+
+  // If both x and xM exist and x was updated (differs from xM):
+  if (Number.isFinite(rug.x) && Number.isFinite(rug.xM)) {
+    if (Math.abs(rug.x * FT_TO_M - rug.xM) > 0.01) {
+      inputXM = rug.x * FT_TO_M;
+    }
+  }
+  if (Number.isFinite(rug.z) && Number.isFinite(rug.zM)) {
+    if (Math.abs(rug.z * FT_TO_M - rug.zM) > 0.01) {
+      inputZM = rug.z * FT_TO_M;
+    }
+  }
+
+  const clampedXM = Math.min(maxX, Math.max(minX, inputXM));
+  const clampedZM = Math.min(maxZ, Math.max(minZ, inputZM));
 
   return {
     ...rug,
+    widthM: rugW_M,
+    lengthM: rugL_M,
+    w: rugW_M * M_TO_FT,
+    h: rugL_M * M_TO_FT,
     xM: clampedXM,
     zM: clampedZM,
     x: clampedXM * M_TO_FT,
     z: clampedZM * M_TO_FT,
+    rot,
   };
 }
 

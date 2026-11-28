@@ -5,20 +5,23 @@ import { useRouter as useNavigate } from "next/navigation";
 import { MoveRight } from "lucide-react";
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
+import { useCms } from '../../context/CmsContext';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
 }
 
-const sizes = [
+const defaultSizes = [
   "3x5", "4x6", "5x7", "6x9", 
   "7x10", "8x10", "9x12", "10x14", 
   "11x15", "12x18", "14x20", "16x24"
 ];
 
-const demoImage = "https://www.loomkart.com/cdn/shop/files/fauxsilkcarpetloomkart_neosilk550017_3.jpg?v=1753537930";
+const demoImage = "/images/processed_rugs/rug-navy-medallion-oriental/original.jpg";
 
 export default function ShopBySize() {
+  const { homepage } = useCms();
+  const sizes = homepage?.shopSize?.sizes?.length ? homepage.shopSize.sizes : defaultSizes;
   const navigate = useNavigate();
   const bgTextRef = useRef(null);
   const containerRef = useRef(null);
@@ -46,7 +49,7 @@ export default function ShopBySize() {
   }, []);
 
   const handleClick = (size) => {
-    navigate(`/catalog?size=${size}`);
+    navigate.push(`/catalog?size=${encodeURIComponent(size)}`);
   };
 
   return (

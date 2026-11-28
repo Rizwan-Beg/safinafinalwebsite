@@ -1,0 +1,651 @@
+[
+  {
+    "rug_id": "rug-mughal-garden",
+    "name": "Mughal Garden Oriental Patchwork Rug",
+    "nominal_size_label": "8 \u00d7 10 ft",
+    "physical_dimensions": {
+      "width_ft": 8.0,
+      "length_ft": 10.0,
+      "width_m": 2.4384,
+      "length_m": 3.048,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        768,
+        1024
+      ],
+      "cropped_resolution": [
+        755,
+        1024
+      ],
+      "crop_box_original": [
+        6,
+        0,
+        761,
+        1024
+      ],
+      "body_box_in_crop": [
+        10,
+        31,
+        745,
+        983
+      ],
+      "aspect_ratio_cropped": 0.7373,
+      "aspect_ratio_body": 0.7721
+    },
+    "components": {
+      "has_fringe": true,
+      "has_top_fringe": true,
+      "has_bottom_fringe": true,
+      "fringe_top_length_px": 31,
+      "fringe_bottom_length_px": 41,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": "fringe_top.png",
+        "fringe_bottom": "fringe_bottom.png",
+        "fringe_mask": "fringe_mask.png",
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-sheikh-safi",
+    "name": "Sheikh Safi Medallion Silk & Wool Rug",
+    "nominal_size_label": "8 \u00d7 10 ft",
+    "physical_dimensions": {
+      "width_ft": 8.0,
+      "length_ft": 10.0,
+      "width_m": 2.4384,
+      "length_m": 3.048,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        738,
+        1024
+      ],
+      "cropped_resolution": [
+        738,
+        1024
+      ],
+      "crop_box_original": [
+        0,
+        0,
+        738,
+        1024
+      ],
+      "body_box_in_crop": [
+        9,
+        28,
+        730,
+        991
+      ],
+      "aspect_ratio_cropped": 0.7207,
+      "aspect_ratio_body": 0.7487
+    },
+    "components": {
+      "has_fringe": true,
+      "has_top_fringe": true,
+      "has_bottom_fringe": true,
+      "fringe_top_length_px": 28,
+      "fringe_bottom_length_px": 33,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": "fringe_top.png",
+        "fringe_bottom": "fringe_bottom.png",
+        "fringe_mask": "fringe_mask.png",
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-kashan",
+    "name": "Traditional Kashan Royal Blue Rug",
+    "nominal_size_label": "8 \u00d7 10 ft",
+    "physical_dimensions": {
+      "width_ft": 8.0,
+      "length_ft": 10.0,
+      "width_m": 2.4384,
+      "length_m": 3.048,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        725,
+        924
+      ],
+      "cropped_resolution": [
+        725,
+        924
+      ],
+      "crop_box_original": [
+        0,
+        0,
+        725,
+        924
+      ],
+      "body_box_in_crop": [
+        3,
+        0,
+        722,
+        923
+      ],
+      "aspect_ratio_cropped": 0.7846,
+      "aspect_ratio_body": 0.779
+    },
+    "components": {
+      "has_fringe": false,
+      "has_top_fringe": false,
+      "has_bottom_fringe": false,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 0,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": null,
+        "fringe_mask": null,
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-heriz",
+    "name": "Persian Heriz Rust & Indigo Rug",
+    "nominal_size_label": "8 \u00d7 10 ft",
+    "physical_dimensions": {
+      "width_ft": 8.0,
+      "length_ft": 10.0,
+      "width_m": 2.4384,
+      "length_m": 3.048,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        859,
+        1134
+      ],
+      "cropped_resolution": [
+        276,
+        1134
+      ],
+      "crop_box_original": [
+        282,
+        0,
+        558,
+        1134
+      ],
+      "body_box_in_crop": [
+        10,
+        0,
+        266,
+        1133
+      ],
+      "aspect_ratio_cropped": 0.2434,
+      "aspect_ratio_body": 0.2259
+    },
+    "components": {
+      "has_fringe": false,
+      "has_top_fringe": false,
+      "has_bottom_fringe": false,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 0,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": null,
+        "fringe_mask": null,
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-isfahan",
+    "name": "Antique Isfahan Ivory & Rose Rug",
+    "nominal_size_label": "6 \u00d7 9 ft",
+    "physical_dimensions": {
+      "width_ft": 6.0,
+      "length_ft": 9.0,
+      "width_m": 1.8288,
+      "length_m": 2.7432,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        859,
+        1179
+      ],
+      "cropped_resolution": [
+        859,
+        1179
+      ],
+      "crop_box_original": [
+        0,
+        0,
+        859,
+        1179
+      ],
+      "body_box_in_crop": [
+        8,
+        0,
+        858,
+        1046
+      ],
+      "aspect_ratio_cropped": 0.7286,
+      "aspect_ratio_body": 0.8126
+    },
+    "components": {
+      "has_fringe": true,
+      "has_top_fringe": false,
+      "has_bottom_fringe": true,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 133,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": "fringe_bottom.png",
+        "fringe_mask": "fringe_mask.png",
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-tabriz",
+    "name": "Fine Tabriz Medallion Rug",
+    "nominal_size_label": "8 \u00d7 10 ft",
+    "physical_dimensions": {
+      "width_ft": 8.0,
+      "length_ft": 10.0,
+      "width_m": 2.4384,
+      "length_m": 3.048,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        859,
+        1179
+      ],
+      "cropped_resolution": [
+        828,
+        1178
+      ],
+      "crop_box_original": [
+        15,
+        0,
+        843,
+        1178
+      ],
+      "body_box_in_crop": [
+        10,
+        0,
+        818,
+        1178
+      ],
+      "aspect_ratio_cropped": 0.7029,
+      "aspect_ratio_body": 0.6859
+    },
+    "components": {
+      "has_fringe": false,
+      "has_top_fringe": false,
+      "has_bottom_fringe": false,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 0,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": null,
+        "fringe_mask": null,
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-nain",
+    "name": "Nain Habibian Ivory Silk Rug",
+    "nominal_size_label": "5 \u00d7 7 ft",
+    "physical_dimensions": {
+      "width_ft": 5.0,
+      "length_ft": 7.0,
+      "width_m": 1.524,
+      "length_m": 2.1336,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        859,
+        1005
+      ],
+      "cropped_resolution": [
+        818,
+        1005
+      ],
+      "crop_box_original": [
+        15,
+        0,
+        833,
+        1005
+      ],
+      "body_box_in_crop": [
+        10,
+        0,
+        818,
+        1004
+      ],
+      "aspect_ratio_cropped": 0.8139,
+      "aspect_ratio_body": 0.8048
+    },
+    "components": {
+      "has_fringe": false,
+      "has_top_fringe": false,
+      "has_bottom_fringe": false,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 0,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": null,
+        "fringe_mask": null,
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-gabbeh",
+    "name": "Nomadic Gabbeh Amber Gold Rug",
+    "nominal_size_label": "6 \u00d7 9 ft",
+    "physical_dimensions": {
+      "width_ft": 6.0,
+      "length_ft": 9.0,
+      "width_m": 1.8288,
+      "length_m": 2.7432,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        843,
+        1139
+      ],
+      "cropped_resolution": [
+        639,
+        1138
+      ],
+      "crop_box_original": [
+        113,
+        0,
+        752,
+        1138
+      ],
+      "body_box_in_crop": [
+        10,
+        0,
+        629,
+        1138
+      ],
+      "aspect_ratio_cropped": 0.5615,
+      "aspect_ratio_body": 0.5439
+    },
+    "components": {
+      "has_fringe": false,
+      "has_top_fringe": false,
+      "has_bottom_fringe": false,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 0,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": null,
+        "fringe_mask": null,
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-kerman",
+    "name": "Vintage Kerman Lavar Floral Rug",
+    "nominal_size_label": "8 \u00d7 10 ft",
+    "physical_dimensions": {
+      "width_ft": 8.0,
+      "length_ft": 10.0,
+      "width_m": 2.4384,
+      "length_m": 3.048,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        859,
+        1106
+      ],
+      "cropped_resolution": [
+        828,
+        843
+      ],
+      "crop_box_original": [
+        15,
+        16,
+        843,
+        859
+      ],
+      "body_box_in_crop": [
+        10,
+        0,
+        818,
+        843
+      ],
+      "aspect_ratio_cropped": 0.9822,
+      "aspect_ratio_body": 0.9585
+    },
+    "components": {
+      "has_fringe": false,
+      "has_top_fringe": false,
+      "has_bottom_fringe": false,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 0,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": null,
+        "fringe_mask": null,
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-mashad",
+    "name": "Classic Mashad Wine Red Rug",
+    "nominal_size_label": "8 \u00d7 10 ft",
+    "physical_dimensions": {
+      "width_ft": 8.0,
+      "length_ft": 10.0,
+      "width_m": 2.4384,
+      "length_m": 3.048,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        859,
+        1179
+      ],
+      "cropped_resolution": [
+        828,
+        1178
+      ],
+      "crop_box_original": [
+        15,
+        0,
+        843,
+        1178
+      ],
+      "body_box_in_crop": [
+        10,
+        0,
+        818,
+        1178
+      ],
+      "aspect_ratio_cropped": 0.7029,
+      "aspect_ratio_body": 0.6859
+    },
+    "components": {
+      "has_fringe": false,
+      "has_top_fringe": false,
+      "has_bottom_fringe": false,
+      "fringe_top_length_px": 0,
+      "fringe_bottom_length_px": 0,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": null,
+        "fringe_bottom": null,
+        "fringe_mask": null,
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  },
+  {
+    "rug_id": "rug-qum",
+    "name": "Qum Masterpiece Pure Silk Rug",
+    "nominal_size_label": "5 \u00d7 7 ft",
+    "physical_dimensions": {
+      "width_ft": 5.0,
+      "length_ft": 7.0,
+      "width_m": 1.524,
+      "length_m": 2.1336,
+      "fringe_included_in_dimensions": false,
+      "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+    },
+    "geometry": {
+      "original_resolution": [
+        669,
+        1019
+      ],
+      "cropped_resolution": [
+        669,
+        1019
+      ],
+      "crop_box_original": [
+        0,
+        0,
+        669,
+        1019
+      ],
+      "body_box_in_crop": [
+        0,
+        9,
+        668,
+        1009
+      ],
+      "aspect_ratio_cropped": 0.6565,
+      "aspect_ratio_body": 0.668
+    },
+    "components": {
+      "has_fringe": true,
+      "has_top_fringe": true,
+      "has_bottom_fringe": true,
+      "fringe_top_length_px": 9,
+      "fringe_bottom_length_px": 10,
+      "assets": {
+        "complete_rug": "rug_transparent.png",
+        "rug_body": "rug_body.png",
+        "fringe_top": "fringe_top.png",
+        "fringe_bottom": "fringe_bottom.png",
+        "fringe_mask": "fringe_mask.png",
+        "binding_mask": "binding_mask.png"
+      }
+    },
+    "pipeline": {
+      "model": "ZhengPeng7/BiRefNet_HR-matting",
+      "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+      "alpha_format": "Straight RGBA (Unpremultiplied)",
+      "despill_applied": true,
+      "anti_aliasing": "Antialiased continuous partial transparency"
+    }
+  }
+]

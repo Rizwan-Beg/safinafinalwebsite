@@ -7,10 +7,10 @@ const ReturnRefundPolicy = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#FFF5F5] py-12">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-[12vh]">
-        <h1 className="text-4xl font-bold text-gray-900 mb-8 text-center border-b pb-4">
-          Return & Refund Policy
+    <div className="min-h-screen bg-[#fcfbf9] py-12 sm:py-16">
+      <div className="max-w-4xl mx-auto px-5 sm:px-6 lg:px-8">
+        <h1 className="font-display text-4xl sm:text-5xl text-[#171717] mb-8 text-center border-b border-black/10 pb-6">
+          Return &amp; Refund Policy
         </h1>
         
         <div className="prose prose-lg max-w-none">
@@ -38,20 +38,16 @@ const ReturnRefundPolicy = () => {
                     <li>Customers must share an image of the packed product to initiate the return request.</li>
                     <li>All returns are subject to a quality inspection before approval.</li>
                     <li>Exchanges will only be processed after the returned product passes Quality Control & Check.</li>
-                    <li>Customers may exchange for another product of equal or higher value (paying the difference).Exchanges for lower-value &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;items will not be eligible for partial refunds.</li>
+                    <li>Customers may exchange for another product of equal or higher value (paying the difference).</li>
                     <li>Exchanges for lower-value items will not be eligible for partial refunds.</li>
-
-
                   </ul>
                 </div>
                 <div>
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Non-Eligible Items</h3>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-2">
                     <li>Custom-made or personalized rugs and carpets</li>
-                    {/* <li>Handcrafted items (due to their unique nature)</li> */}
                     <li>Items damaged by customer use or negligence</li>
-                    <li>Products returned after 30 days from delivery</li>
-                    {/* <li>Items without original packaging or tags</li> */}
+                    <li>Products returned after 14 days from delivery</li>
                     <li>Rugs that have been cut, trimmed, or altered in any way</li>
                   </ul>
                 </div>
@@ -62,14 +58,14 @@ const ReturnRefundPolicy = () => {
               <h2 className="text-2xl font-semibold text-gray-800 mb-4">3. Return Process</h2>
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-medium text-gray-800 mb-2">Step 1: Fill out the Return Form</h3>
+                  <h3 className="text-lg font-medium text-gray-800 mb-2">Step 1: Contact Concierge with Photos</h3>
                   <p className="text-gray-700 leading-relaxed mb-2">
-                    Before returning any item, You will need to fill out the Return Form available on our website:
+                    Before returning any item, please contact our concierge team via our Contact page or email safinacarpets@yahoo.com:
                   </p>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-1">
-                    <li>Details: Please provide as much information as possible about the item, including its condition, any damage, and any &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;special instructions with images.</li>
-                    <li>Submission: Submit the return form.</li>
-                    <li>Approval: Returns will be approved within 24 hours after Submission. We will notify you via email once your return request &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;has been processed.</li>
+                    <li>Details: Share your order number, condition details, and clear photos of the packed rug.</li>
+                    <li>Submission: Submit your return request by email.</li>
+                    <li>Approval: Returns are reviewed within 24 hours and we will confirm approval by email.</li>
                   </ul>
                 </div>
                 <div>
@@ -107,8 +103,8 @@ const ReturnRefundPolicy = () => {
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Additional Payment Terms:</h3>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-2">
                     <li>Customers opting for installment payments (EMI, Klarna, Afterpay) will be subject to the terms of the respective provider.</li>
-                    <li>Payments must be settled in full before dispatch, except for approved corporate accounts, where payment terms may &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;be discussed.</li>
-                    <li>If the payment was made via UPI, Wallet Payments (Google Pay, Paytm, PhonePe), or Bank Transfer, customers must provide &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;their bank details for refunds.</li>
+                    <li>Payments must be settled in full before dispatch, except for approved corporate accounts, where payment terms may be discussed.</li>
+                    <li>If the payment was made via UPI, Wallet Payments (Google Pay, Paytm, PhonePe), or Bank Transfer, customers must provide their bank details for refunds.</li>
                     {/* <li>Bank Wire Transfer (for bulk and B2B orders)</li> */}
                   </ul>
                 </div>
@@ -118,7 +114,7 @@ const ReturnRefundPolicy = () => {
             
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">4. Return Shipping & International Orders</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">5. Return Shipping &amp; International Orders</h2>
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Shipping Costs</h3>
@@ -127,23 +123,22 @@ const ReturnRefundPolicy = () => {
                     <li>We recommend using insured shipping for valuable items</li>
                     <li>Safina Carpets is not responsible for items lost or damaged during return shipping</li>
                     <li>International refunds may take 7-21 business days, depending on banking institutions and exchange rates.</li>
-                    <li>Refunds for international orders will be issued in the original currency, but any foreign transaction fees charged by the &nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;bank are the responsibility of the customer.</li>
+                    <li>Refunds for international orders will be issued in the original currency, but any foreign transaction fees charged by the bank are the responsibility of the customer.</li>
                   </ul>
                 </div>
                 <div>
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Return Address</h3>
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <p className="text-gray-700 font-medium">Safina Carpets Traders</p>
-                    <p className="text-gray-700">Returns Department</p>
-                    <p className="text-gray-700">2592 S. Beverly St, Suite 130</p>
-                    <p className="text-gray-700">Boise, ID 83709</p>
+                  <div className="bg-gray-50 p-4 rounded-lg border border-black/5">
+                    <p className="text-gray-700 font-medium">Safina Carpets Traders — Returns Department</p>
+                    <p className="text-gray-700">Safina Atelier &amp; Heritage Center</p>
+                    <p className="text-gray-700">Bhadohi &amp; New Delhi, India</p>
                   </div>
                 </div>
               </div>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">5. Refund Process</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">6. Refund Process</h2>
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Refund Method</h3>
@@ -168,13 +163,12 @@ const ReturnRefundPolicy = () => {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">5. Chargeback & Fraud Protection</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">7. Chargeback &amp; Fraud Protection</h2>
               <div className="space-y-4">
                 <div>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-1">
                     <li>All transactions are verified via secure payment gateways to prevent fraudulent activities.</li>
                     <li>Customers initiating unauthorized chargebacks may be permanently banned from purchasing at Safina Carpets.</li>
-                    <li>Bank transfers: 7-10 business days</li>
                   </ul>
                 </div>
                 <div>
@@ -189,7 +183,7 @@ const ReturnRefundPolicy = () => {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">4. Import Duties,Taxes,Digital Invoicing & GST Compliance</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">8. Import Duties, Taxes, Digital Invoicing &amp; GST Compliance</h2>
               <div className="space-y-4">
                 <div>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-2">
@@ -202,14 +196,13 @@ const ReturnRefundPolicy = () => {
               </div>
             </section>
 
-             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">5. . Warranty & Care Policy</h2>
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">9. Warranty &amp; Care Policy</h2>
               <div className="space-y-4">
                 <div>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-1">
                     <li>Handmade rugs are covered under a limited warranty of up to 24 months against manufacturing defects.</li>
-                    <li>Customers should refer to Safina Carpets' Care & Maintenance Guide for best cleaning practices.</li>
-                    {/* <li>Bank transfers: 7-10 business days</li> */}
+                    <li>Customers should refer to Safina Carpets&apos; Care &amp; Maintenance Guide for best cleaning practices.</li>
                   </ul>
                 </div>
                 <div>
@@ -226,7 +219,7 @@ const ReturnRefundPolicy = () => {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">7. Damaged or Defective Items</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">10. Damaged or Defective Items</h2>
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Immediate Action Required</h3>
@@ -244,7 +237,7 @@ const ReturnRefundPolicy = () => {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">10. Cancellations</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">11. Cancellations</h2>
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Order Cancellation</h3>
@@ -259,13 +252,13 @@ const ReturnRefundPolicy = () => {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">10. Liability Disclaimer</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">12. Liability Disclaimer</h2>
               <div className="space-y-4">
                 <div>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-2">
-                    <li>Once an order has been shipped, Safina Carpets' responsibility for the product extends until it has been successfully &nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;delivered to the customer.</li>
-                    <li>Customers are responsible for inspecting their product upon arrival and filing claims with Safina Carpets if damage occurs &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;in transit. Safina Carpets will assist in the claims process as per applicable laws.</li>
-                    <li>Safina Carpets reserves the right to deny refunds or exchanges if a product is found to be used, soiled, altered, or &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;damaged by the customer.</li>
+                    <li>Once an order has been shipped, Safina Carpets&apos; responsibility for the product extends until it has been successfully delivered to the customer.</li>
+                    <li>Customers are responsible for inspecting their product upon arrival and filing claims with Safina Carpets if damage occurs in transit. Safina Carpets will assist in the claims process as per applicable laws.</li>
+                    <li>Safina Carpets reserves the right to deny refunds or exchanges if a product is found to be used, soiled, altered, or damaged by the customer.</li>
                     <li>In cases of suspected fraudulent claims, Safina Carpets may request additional proof before approving a return.</li>
                   </ul>
                 </div>
@@ -273,16 +266,16 @@ const ReturnRefundPolicy = () => {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">11. Contact Information</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">13. Contact Information</h2>
               <div className="bg-gray-50 p-6 rounded-lg">
                 <p className="text-gray-700 leading-relaxed mb-2">
                   For questions about returns and refunds, please contact us:
                 </p>
                 <div className="space-y-2 text-gray-700">
                   <p><strong>Email:</strong> safinacarpets@yahoo.com</p>
-                  <p><strong>Phone:</strong> +91 9953662052</p>
+                  <p><strong>Phone:</strong> +91 99536 62052</p>
                   <p><strong>Business Hours:</strong> Monday-Saturday, 10AM-7PM (IST)</p>
-                  <p><strong>Address:</strong> 2592 S. Beverly St, Suite 130, Boise, ID 83709</p>
+                  <p><strong>Address:</strong> Safina Atelier &amp; Heritage Center, Bhadohi &amp; New Delhi, India</p>
                 </div>
               </div>
             </section>

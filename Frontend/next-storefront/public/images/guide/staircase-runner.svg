@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Staircase Frame -->
+  <rect x="135" y="45" width="330" height="360" fill="#ffffff" stroke="#181818" stroke-width="4"/>
+  <!-- Stair Treads -->
+  <g stroke="#181818" stroke-width="2.5">
+    <line x1="135" y1="85" x2="465" y2="85"/>
+    <line x1="135" y1="125" x2="465" y2="125"/>
+    <line x1="135" y1="165" x2="465" y2="165"/>
+    <line x1="135" y1="205" x2="465" y2="205"/>
+    <line x1="135" y1="245" x2="465" y2="245"/>
+    <line x1="135" y1="285" x2="465" y2="285"/>
+    <line x1="135" y1="325" x2="465" y2="325"/>
+    <line x1="135" y1="365" x2="465" y2="365"/>
+  </g>
+  <!-- Centered Stair Runner (leaving 45px wood/stone margins on left & right) -->
+  <rect x="195" y="45" width="210" height="360" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Subtle Brass Stair Rods -->
+  <g stroke="#ffffff" stroke-width="1.5" opacity="0.6">
+    <line x1="195" y1="85" x2="405" y2="85"/>
+    <line x1="195" y1="125" x2="405" y2="125"/>
+    <line x1="195" y1="165" x2="405" y2="165"/>
+    <line x1="195" y1="205" x2="405" y2="205"/>
+    <line x1="195" y1="245" x2="405" y2="245"/>
+    <line x1="195" y1="285" x2="405" y2="285"/>
+    <line x1="195" y1="325" x2="405" y2="325"/>
+    <line x1="195" y1="365" x2="405" y2="365"/>
+  </g>
+</svg>
+

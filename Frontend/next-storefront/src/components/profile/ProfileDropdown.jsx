@@ -23,16 +23,25 @@ export default function ProfileDropdown({
   onClose,
   onLogout,
   wishlistCount = 0,
+  darkText = false,
 }) {
   return (
     <div className="relative" onMouseEnter={onOpen} onMouseLeave={onClose}>
       <button
         type="button"
+        onClick={() => (open ? onClose() : onOpen())}
         className="cursor-pointer border-0 bg-transparent p-0"
+        aria-label="Account menu"
         aria-expanded={open}
         aria-haspopup="true"
       >
-        <div className="w-10 h-10 border border-[#F3F0EB]/30 flex items-center justify-center font-display text-lg font-light text-[#F3F0EB]">
+        <div
+          className={`w-9 h-9 border flex items-center justify-center font-display text-base font-light transition-colors ${
+            darkText
+              ? "border-black/25 text-[#1a1a1a] hover:border-[#7A0C13] hover:text-[#7A0C13]"
+              : "border-[#F3F0EB]/40 text-[#F3F0EB]"
+          }`}
+        >
           {user.name?.charAt(0).toUpperCase()}
         </div>
       </button>

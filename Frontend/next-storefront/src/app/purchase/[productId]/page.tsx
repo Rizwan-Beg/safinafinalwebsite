@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Purchase from "../../../old-pages/Purchase/Purchase";
 import { fetchProductById } from "../../../services/productService";
+
+const getCachedProduct = cache(async (productId: string) => {
+  return fetchProductById(productId);
+});
 
 interface Props {
   params: Promise<{ productId: string }>;
@@ -9,7 +14,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { productId } = await params;
   try {
-    const product = await fetchProductById(productId);
+    const product = await getCachedProduct(productId);
     if (!product) {
       return {
         title: "Product Not Found | Safina Carpets",
@@ -23,13 +28,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       `Explore ${product.name}, hand-knotted by generational artisans with unmatched craftsmanship. Available at Safina Carpets.`;
     const ogImage = product.imageUrl || product.image;
 
+    const canonicalPath = `/purchase/${productId}`;
     return {
       title,
       description,
+      alternates: {
+        canonical: canonicalPath,
+      },
       openGraph: {
         title,
         description,
         type: "website",
+        url: canonicalPath,
         images: ogImage
           ? [
               {
@@ -61,7 +71,7 @@ export default async function ProductPage({ params }: Props) {
 
   let product = null;
   try {
-    product = await fetchProductById(productId);
+    product = await getCachedProduct(productId);
   } catch (error) {
     console.error("Failed to SSR fetch product:", error);
   }
@@ -82,7 +92,12 @@ export default async function ProductPage({ params }: Props) {
           "@type": "Offer",
           priceCurrency: "INR",
           price: product.price,
-          availability: "https://schema.org/InStock",
+          availability:
+            product.variants?.[0]?.manage_inventory &&
+            typeof product.variants?.[0]?.inventory_quantity === "number" &&
+            product.variants[0].inventory_quantity <= 0
+              ? "https://schema.org/OutOfStock"
+              : "https://schema.org/InStock",
         },
       }
     : null;

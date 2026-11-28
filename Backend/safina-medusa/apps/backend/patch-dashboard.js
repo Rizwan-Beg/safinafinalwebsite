@@ -53,3 +53,6 @@ console.log(`Successfully patched ${patchedFiles} files.`);
 
 console.log('Running patch-product-create...');
 require('./patch-product-create.js');
+
+console.log('Running patch-product-price-column...');
+require('./patch-product-price-column.js');

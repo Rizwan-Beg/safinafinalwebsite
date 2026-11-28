@@ -30,6 +30,15 @@ module.exports = defineConfig({
       resolve: "./src/modules/favorite",
     },
     {
+      resolve: "./src/modules/cms",
+    },
+    {
+      resolve: "./src/modules/analytics",
+    },
+    {
+      resolve: "./src/modules/lead",
+    },
+    {
       resolve: "@medusajs/file",
       options: {
         providers: [

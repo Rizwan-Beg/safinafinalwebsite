@@ -23,7 +23,8 @@ export const POST = async (
   } else {
     await chatbotService.updateConversations({
       id: conversation.id,
-      status: "agent_active"
+      status: "agent_active",
+      ...(customer_name ? { customer_name } : {}),
     })
   }
 

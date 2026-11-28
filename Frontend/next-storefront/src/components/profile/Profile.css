@@ -1,8 +1,14 @@
 .profile-shell {
   min-height: 100vh;
   background: linear-gradient(180deg, #faf8f6 0%, #ffffff 40%, #f5f0ec 100%);
-  padding-top: 135px;
+  padding-top: 2.5rem;
   padding-bottom: 8vh;
+}
+
+@media (min-width: 768px) {
+  .profile-shell {
+    padding-top: 3.5rem;
+  }
 }
 
 .profile-container {
@@ -388,8 +394,14 @@
 .profile-wishlist-page {
   min-height: 100vh;
   background: linear-gradient(180deg, #faf8f6 0%, #ffffff 50%);
-  padding-top: 135px;
+  padding-top: 2.5rem;
   padding-bottom: 8vh;
+}
+
+@media (min-width: 768px) {
+  .profile-wishlist-page {
+    padding-top: 3.5rem;
+  }
 }
 
 .profile-wishlist-item {

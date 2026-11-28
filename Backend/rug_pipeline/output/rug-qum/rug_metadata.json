@@ -1,0 +1,59 @@
+{
+  "rug_id": "rug-qum",
+  "name": "Qum Masterpiece Pure Silk Rug",
+  "nominal_size_label": "5 \u00d7 7 ft",
+  "physical_dimensions": {
+    "width_ft": 5.0,
+    "length_ft": 7.0,
+    "width_m": 1.524,
+    "length_m": 2.1336,
+    "fringe_included_in_dimensions": false,
+    "standard_industry_note": "Declared dimensions define the woven body. Fringe extends outward by ~2-3 inches at ends."
+  },
+  "geometry": {
+    "original_resolution": [
+      669,
+      1019
+    ],
+    "cropped_resolution": [
+      669,
+      1019
+    ],
+    "crop_box_original": [
+      0,
+      0,
+      669,
+      1019
+    ],
+    "body_box_in_crop": [
+      0,
+      9,
+      668,
+      1009
+    ],
+    "aspect_ratio_cropped": 0.6565,
+    "aspect_ratio_body": 0.668
+  },
+  "components": {
+    "has_fringe": true,
+    "has_top_fringe": true,
+    "has_bottom_fringe": true,
+    "fringe_top_length_px": 9,
+    "fringe_bottom_length_px": 10,
+    "assets": {
+      "complete_rug": "rug_transparent.png",
+      "rug_body": "rug_body.png",
+      "fringe_top": "fringe_top.png",
+      "fringe_bottom": "fringe_bottom.png",
+      "fringe_mask": "fringe_mask.png",
+      "binding_mask": "binding_mask.png"
+    }
+  },
+  "pipeline": {
+    "model": "ZhengPeng7/BiRefNet_HR-matting",
+    "matting_mode": "High-Resolution Neural Matting with Sub-Pixel Fiber Transmission",
+    "alpha_format": "Straight RGBA (Unpremultiplied)",
+    "despill_applied": true,
+    "anti_aliasing": "Antialiased continuous partial transparency"
+  }
+}

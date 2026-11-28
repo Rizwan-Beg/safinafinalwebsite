@@ -99,6 +99,7 @@ const Login = () => {
     const params = new URLSearchParams(window.location.search);
     const message = params.get("message");
     const error = params.get("error");
+    if (params.get("forgot") === "1") setIsForgotModalOpen(true);
     if (message) toast.success(message, toastOptions);
     if (error) toast.error(error, toastOptions);
   }, []);
@@ -115,8 +116,7 @@ const Login = () => {
         toast.success("Welcome back.", { id: loadId, ...toastOptions });
       } else {
         await signup(formData.name, formData.email, formData.password);
-        toast.success("Verification email sent. Please check your inbox.", { id: loadId, ...toastOptions });
-        setIsLoginView(true);
+        toast.success("Account created. Welcome to Safina Carpets.", { id: loadId, ...toastOptions });
       }
     } catch (err) {
       toast.error(err.message || "An error occurred.", { id: loadId, ...toastOptions });
@@ -185,10 +185,10 @@ const Login = () => {
         </div>
 
         {/* Right: Form Panel */}
-        <div className="w-full lg:w-[45%] flex flex-col justify-center px-8 md:px-16 lg:px-20 py-16 bg-white relative">
+        <div className="w-full lg:w-[45%] flex flex-col justify-center px-6 sm:px-8 md:px-16 lg:px-20 pt-20 pb-14 sm:py-16 bg-white relative">
 
           {/* Back link */}
-          <Link href="/" className="absolute top-10 right-10 font-body text-[10px] uppercase tracking-widest text-shibumi-dark-gray/40 hover:text-shibumi-maroon transition-colors flex items-center gap-2">
+          <Link href="/" className="absolute top-6 right-6 sm:top-10 sm:right-10 font-body text-[10px] uppercase tracking-widest text-shibumi-dark-gray/60 hover:text-shibumi-maroon transition-colors flex items-center gap-2">
             Back to Site <ArrowRight size={10} />
           </Link>
 
@@ -285,7 +285,8 @@ const Login = () => {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 text-shibumi-dark-gray/30 hover:text-shibumi-dark-gray transition-colors"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-0 top-1/2 -translate-y-1/2 text-shibumi-dark-gray/40 hover:text-shibumi-dark-gray transition-colors"
                     >
                       {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                     </button>

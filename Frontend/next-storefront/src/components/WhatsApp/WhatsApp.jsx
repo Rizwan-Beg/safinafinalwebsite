@@ -30,8 +30,8 @@ export default function WhatsApp() {
         >
           {/* WhatsApp Icon SVG */}
           <svg
-            width="32"
-            height="32"
+            width="26"
+            height="26"
             viewBox="0 0 24 24"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
@@ -51,19 +51,19 @@ const styles = {
   // Floating Button Container - positioned in bottom left
   floatingButtonContainer: {
     position: "fixed",
-    bottom: "20px",
-    left: "20px", // Changed from right to left for bottom left positioning
-    zIndex: 1000,
+    bottom: "16px",
+    left: "16px",
+    zIndex: 900,
   },
   floatingButton: {
-    width: "60px",
-    height: "60px",
+    width: "52px",
+    height: "52px",
     borderRadius: "50%",
-    border: "none",
-    backgroundColor: "#860A0C", // WhatsApp green color#25D366
+    border: "1px solid rgba(255,255,255,0.18)",
+    backgroundColor: "#860A0C",
     color: "white",
     cursor: "pointer",
-    boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
+    boxShadow: "0 6px 18px rgba(0, 0, 0, 0.28)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",

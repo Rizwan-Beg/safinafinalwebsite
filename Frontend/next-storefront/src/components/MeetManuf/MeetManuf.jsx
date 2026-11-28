@@ -5,9 +5,13 @@ import craftsmanship from "../../assets/craftsmanship.png";
 import funding from "../../assets/funding.png";
 import services from "../../assets/services.png";
 import warranty from "../../assets/warranty.png";
+import { useCms } from "../../context/CmsContext";
 
 const MeetManuf = () => {
-  const cards = [
+  const { homepage } = useCms();
+  const cmsData = homepage?.meetManuf;
+
+  const defaultCards = [
     {
       icon: craftsmanship,
       title: "Heirloom Craftsmanship",
@@ -38,6 +42,14 @@ const MeetManuf = () => {
     }
   ];
 
+  const icons = [craftsmanship, funding, warranty, services];
+  const cards = (cmsData?.cards?.length ? cmsData.cards : defaultCards).map((c, idx) => ({
+    ...c,
+    icon: icons[idx % icons.length],
+  }));
+  const eyebrow = cmsData?.eyebrow || "Direct Connection";
+  const heading = cmsData?.heading || "Meet Manufacturers Directly";
+
   return (
     <section className="bg-shibumi-light-gray py-24 px-6">
       <div className="max-w-[1200px] mx-auto">
@@ -49,7 +61,7 @@ const MeetManuf = () => {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            Direct Connection
+            {eyebrow}
           </motion.span>
           <motion.h2 
             className="font-serif text-4xl md:text-5xl text-shibumi-black caveat-heading"
@@ -58,7 +70,7 @@ const MeetManuf = () => {
             viewport={{ once: true }}
             transition={{ delay: 0.2 }}
           >
-            Meet Manufacturers Directly
+            {heading}
           </motion.h2>
         </div>
 

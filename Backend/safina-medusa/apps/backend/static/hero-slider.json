@@ -15,7 +15,7 @@
     {
       "id": "slide-2",
       "type": "image",
-      "src": "https://images.unsplash.com/photo-1600121848594-d8644e57abab?auto=format&fit=crop&w=1920&q=80",
+      "src": "/images/about-showroom.jpg",
       "tagline": "EXCLUSIVE PROMOTION",
       "title": "The Royal Silk Collection",
       "primaryBtnText": "SHOP SILK RUGS",
@@ -27,7 +27,7 @@
     {
       "id": "slide-3",
       "type": "image",
-      "src": "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=80",
+      "src": "/images/hero-bg.jpg",
       "tagline": "HAND-KNOTTED ARTISTRY",
       "title": "The Heritage Collection",
       "primaryBtnText": "EXPLORE RARE FINDS",

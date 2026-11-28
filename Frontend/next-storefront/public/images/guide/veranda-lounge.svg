@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Covered Veranda Rug -->
+  <rect x="105" y="75" width="390" height="300" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Outdoor Sofa (Top) -->
+  <rect x="165" y="55" width="270" height="92" rx="8" fill="#ffffff" stroke="#181818" stroke-width="3.5"/>
+  <rect x="165" y="55" width="270" height="20" rx="4" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <line x1="255" y1="75" x2="255" y2="147" stroke="#181818" stroke-width="2.5"/>
+  <line x1="345" y1="75" x2="345" y2="147" stroke="#181818" stroke-width="2.5"/>
+  <!-- Two Lounge Chairs (Bottom Left & Right) -->
+  <rect x="135" y="255" width="95" height="90" rx="8" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <rect x="370" y="255" width="95" height="90" rx="8" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Coffee Table -->
+  <rect x="245" y="185" width="110" height="62" rx="6" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+</svg>
+

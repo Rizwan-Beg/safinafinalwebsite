@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#181818"/>
+      <circle cx="4" cy="4" r="1.4" fill="#555"/>
+      <circle cx="12" cy="11" r="1.4" fill="#555"/>
+    </pattern>
+  </defs>
+  <!-- Hallway Walls -->
+  <line x1="40" y1="100" x2="560" y2="100" stroke="#181818" stroke-width="5"/>
+  <line x1="40" y1="350" x2="560" y2="350" stroke="#181818" stroke-width="5"/>
+  <!-- Console Table along top wall -->
+  <rect x="215" y="103" width="170" height="32" fill="#ffffff" stroke="#181818" stroke-width="3"/>
+  <!-- Hallway Runner Rug (even margins on all sides) -->
+  <rect x="90" y="160" width="420" height="130" fill="url(#dots)" stroke="#181818" stroke-width="3"/>
+  <!-- Door Swing Arc on Left -->
+  <path d="M 40 280 L 40 220" stroke="#181818" stroke-width="3"/>
+  <path d="M 40 220 A 60 60 0 0 1 82 238" stroke="#181818" stroke-width="2" stroke-dasharray="5 5"/>
+</svg>
+

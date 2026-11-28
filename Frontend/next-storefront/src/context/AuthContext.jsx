@@ -5,9 +5,19 @@ import {
   loginCustomer,
   logoutCustomer,
   registerCustomer,
+  requestPasswordReset,
 } from "../lib/medusa-auth";
 
 export const AuthContext = createContext(null);
+
+function getSafeRedirectPath() {
+  if (typeof window === "undefined") return "/";
+  const raw = new URLSearchParams(window.location.search).get("redirect");
+  if (raw && raw.startsWith("/") && !raw.startsWith("//")) {
+    return raw;
+  }
+  return "/";
+}
 
 function mapCustomerToUser(customer) {
   if (!customer) return null;
@@ -56,7 +66,7 @@ export function AuthProvider({ children }) {
     try {
       await loginCustomer({ email, password });
       await checkSession();
-      window.location.href = "/";
+      window.location.href = getSafeRedirectPath();
     } catch (err) {
       setIsLoading(false);
       throw err;
@@ -78,6 +88,7 @@ export function AuthProvider({ children }) {
       });
 
       await checkSession();
+      window.location.href = getSafeRedirectPath();
       return true;
     } catch (err) {
       if (err.status === 401) {
@@ -87,6 +98,13 @@ export function AuthProvider({ children }) {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const sendPasswordResetEmail = async (email) => {
+    if (!email || !email.trim()) {
+      throw new Error("Please enter your email address.");
+    }
+    await requestPasswordReset(email.trim());
   };
 
   const sendVerificationEmail = async () => {
@@ -104,6 +122,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     logoutCustomer();
     setUser(null);
+    setCustomer(null);
     window.location.href = "/login";
   };
 
@@ -116,6 +135,7 @@ export function AuthProvider({ children }) {
       signup,
       verifyToken,
       sendVerificationEmail,
+      sendPasswordResetEmail,
       logout,
       refreshUser: checkSession,
     }),

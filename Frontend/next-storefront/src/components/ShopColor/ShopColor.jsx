@@ -25,18 +25,40 @@ const ShopColor = () => {
   const bgTextRef = useRef(null);
   const containerRef = useRef(null);
 
-  const colors = [
-    { name: "Gray", img: grayWool },
-    { name: "Blue", img: blueWool },
-    { name: "Brown", img: brownWool },
-    { name: "Maroon", img: maroonWool },
-    { name: "Light Maroon", img: lightmaroonWool },
-    { name: "Green", img: greenWool },
-    { name: "White", img: whiteWool },
-    { name: "RGB", img: rgbWool },
-    { name: "Half White", img: halfwhiteWool },
-    { name: "Grayish", img: grayishWool },
+  const ALL_COLORS = [
+    { name: "Gray", img: grayWool, tokens: ["grey", "gray", "grayish"] },
+    { name: "Blue", img: blueWool, tokens: ["blue", "navy", "teal"] },
+    { name: "Brown", img: brownWool, tokens: ["brown", "tan", "chocolate"] },
+    { name: "Maroon", img: maroonWool, tokens: ["maroon", "red", "burgundy", "crimson"] },
+    { name: "Light Maroon", img: lightmaroonWool, tokens: ["maroon", "red", "pink", "rose"] },
+    { name: "Green", img: greenWool, tokens: ["green", "emerald", "olive", "sage"] },
+    { name: "White", img: whiteWool, tokens: ["white", "ivory", "beige", "cream"] },
+    { name: "Multi Color", img: rgbWool, tokens: ["multi", "multicolor"] },
+    { name: "Half White", img: halfwhiteWool, tokens: ["white", "ivory", "beige", "cream"] },
+    { name: "Grayish", img: grayishWool, tokens: ["grey", "gray", "grayish", "silver"] },
   ];
+
+  const [colors, setColors] = React.useState(ALL_COLORS);
+
+  useEffect(() => {
+    let active = true;
+    import("../../services/productService")
+      .then(({ fetchProducts }) => fetchProducts())
+      .then((products) => {
+        if (!active || !Array.isArray(products) || products.length === 0) return;
+        const available = ALL_COLORS.filter((c) =>
+          products.some((p) => {
+            const vals = [...(p.colors || []), p.name].map((v) => String(v || "").toLowerCase());
+            return c.tokens.some((t) => vals.some((v) => v.includes(t)));
+          })
+        );
+        if (available.length > 0) setColors(available);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -61,8 +83,8 @@ const ShopColor = () => {
   }, []);
 
   const handleClick = (colorName) => {
-    navigate(`/catalog?color=${colorName}`);
-  }
+    navigate.push(`/catalog?color=${encodeURIComponent(colorName)}`);
+  };
 
   return (
     <section ref={containerRef} className="relative py-20 md:py-24 bg-white overflow-hidden">
@@ -111,7 +133,7 @@ const ShopColor = () => {
           </motion.p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-x-12 gap-y-16">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-6 gap-y-10 md:gap-x-10 md:gap-y-12">
           {colors.map((color, i) => (
             <motion.div
               key={color.name}

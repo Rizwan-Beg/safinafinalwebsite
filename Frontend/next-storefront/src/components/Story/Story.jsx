@@ -1,14 +1,25 @@
 "use client";
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useCms } from '../../context/CmsContext';
+
+const TAB_ROUTES = {
+  STORIES: '/blogs',
+  GUIDE: '/guide',
+  VISION: '/about',
+  HERITAGE: '/manufacturing',
+  SERVICES: '/services',
+};
 
 export default function Story() {
+  const { homepage } = useCms();
   const [activeTab, setActiveTab] = useState('STORIES');
   
-  const tabsData = {
+  const defaultTabsData = {
     'STORIES': {
       title: 'Our Journey',
-      content: 'Founded in 1985, Safina Carpets began with a vision to bring the timeless elegance of Mughal artistry to the modern world. Every knot we tie is a testament to our commitment to excellence and our respect for heritage.',
+      content: 'Founded in 1970, Safina Carpets began with a vision to bring the timeless elegance of Mughal artistry to the modern world. Every knot we tie is a testament to our commitment to excellence and our respect for heritage.',
       image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
       alt: 'Artisans sharing stories'
     },
@@ -38,7 +49,11 @@ export default function Story() {
     }
   };
 
-  const tabs = ['STORIES', 'GUIDE', 'VISION', 'HERITAGE', 'SERVICES'];
+  const cmsTabs = homepage?.story?.tabs;
+  const tabsData = cmsTabs?.length
+    ? Object.fromEntries(cmsTabs.map((t) => [t.key, t]))
+    : defaultTabsData;
+  const tabs = Object.keys(tabsData);
 
   return (
     <section className="py-24 bg-shibumi-light-gray">
@@ -89,12 +104,12 @@ export default function Story() {
                 {tabsData[activeTab].content}
               </p>
               <div className="pt-4">
-                <a 
-                  href={`/${activeTab.toLowerCase()}`}
+                <Link
+                  href={TAB_ROUTES[activeTab] || '/about'}
                   className="text-shibumi-black text-xs font-medium tracking-widest uppercase border-b border-shibumi-brown pb-1 hover:text-shibumi-brown transition-colors"
                 >
                   Learn More
-                </a>
+                </Link>
               </div>
             </div>
 

@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useInView, useSpring, useTransform } from 'framer-motion';
+import { useCms } from '../../context/CmsContext';
 
 const Counter = ({ value, suffix = "", duration = 2 }) => {
   const ref = useRef(null);
@@ -34,12 +35,22 @@ const Counter = ({ value, suffix = "", duration = 2 }) => {
 };
 
 const SubHero = () => {
-  const stats = [
-    { value: 2500, suffix: "+", label: "Years of Tradition" },
-    { value: 40, suffix: "+", label: "Years in Business" },
-    { value: 5000, suffix: "+", label: "Rugs Curated" },
-    { value: 100, suffix: "%", label: "Hand-Knotted" },
-  ];
+  const { homepage } = useCms();
+  const cms = homepage?.subHero || {};
+  const stats = cms.stats?.length
+    ? cms.stats
+    : [
+        { value: 2500, suffix: "+", label: "Years of Tradition" },
+        { value: 40, suffix: "+", label: "Years in Business" },
+        { value: 5000, suffix: "+", label: "Rugs Curated" },
+        { value: 100, suffix: "%", label: "Hand-Knotted" },
+      ];
+  const paragraphs = cms.paragraphs?.length
+    ? cms.paragraphs
+    : [
+        "For over four decades, Safina Carpets has been dedicated to preserving the ancient art of Mughal-era carpet weaving. Each rug in our collection tells a story of heritage, craftsmanship, and uncompromising quality.",
+        "We work directly with master weavers, ensuring every piece is hand-knotted using time-honored techniques passed down through generations. Our commitment to authenticity ensures a masterpiece for every home.",
+      ];
 
   return (
     <section id="subhero" className="py-24 bg-white overflow-hidden">
@@ -52,9 +63,9 @@ const SubHero = () => {
               viewport={{ once: true }}
               transition={{ duration: 0.8 }}
             >
-              <span className="text-shibumi-brown text-sm tracking-[0.3em] font-light uppercase">Our Philosophy</span>
+              <span className="text-shibumi-brown text-sm tracking-[0.3em] font-light uppercase">{cms.eyebrow || "Our Philosophy"}</span>
               <h2 className="mt-4 font-serif text-4xl md:text-5xl text-shibumi-black leading-tight">
-                Where Art Meets Tradition
+                {cms.heading || "Where Art Meets Tradition"}
               </h2>
             </motion.div>
 
@@ -65,12 +76,9 @@ const SubHero = () => {
               viewport={{ once: true }}
               transition={{ duration: 0.8, delay: 0.2 }}
             >
-              <p>
-                For over four decades, Safina Carpets has been dedicated to preserving the ancient art of Mughal-era carpet weaving. Each rug in our collection tells a story of heritage, craftsmanship, and uncompromising quality.
-              </p>
-              <p>
-                We work directly with master weavers, ensuring every piece is hand-knotted using time-honored techniques passed down through generations. Our commitment to authenticity ensures a masterpiece for every home.
-              </p>
+              {paragraphs.map((p, idx) => (
+                <p key={idx}>{p}</p>
+              ))}
             </motion.div>
 
             <motion.div
@@ -80,10 +88,10 @@ const SubHero = () => {
               transition={{ duration: 0.8, delay: 0.4 }}
             >
               <a
-                href="/about"
+                href={cms.ctaHref || "/about"}
                 className="inline-block text-shibumi-black text-sm tracking-widest font-medium border-b border-shibumi-brown pb-1 hover:text-shibumi-brown transition-colors uppercase"
               >
-                Discover Our Heritage
+                {cms.ctaText || "Discover Our Heritage"}
               </a>
             </motion.div>
 

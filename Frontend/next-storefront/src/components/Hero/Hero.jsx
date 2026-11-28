@@ -2,15 +2,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import Chatbot from '../Chatbot/Chatbot';
-import WhatsApp from '../WhatsApp/WhatsApp';
 
 const DEFAULT_SLIDES = [
   {
     id: "slide-1",
     type: "video",
     src: "/rugbg.mp4",
-    tagline: "HANDCRAFTED EXCELLENCE SINCE 1985",
+    tagline: "HANDCRAFTED EXCELLENCE SINCE 1970",
     title: "Woven with History,\nCrafted for Eternity",
     primaryBtnText: "EXPLORE COLLECTION",
     primaryBtnLink: "/catalog",
@@ -21,19 +19,19 @@ const DEFAULT_SLIDES = [
   {
     id: "slide-2",
     type: "image",
-    src: "https://images.unsplash.com/photo-1600121848594-d8644e57abab?auto=format&fit=crop&w=1920&q=80",
+    src: "/images/about-showroom.jpg",
     tagline: "EXCLUSIVE PROMOTION",
     title: "The Royal Silk Collection",
     primaryBtnText: "SHOP SILK RUGS",
     primaryBtnLink: "/catalog?material=silk",
-    secondaryBtnText: "CUSTOM RUG STUDIO",
-    secondaryBtnLink: "/custom",
+    secondaryBtnText: "RUG STUDIO",
+    secondaryBtnLink: "/rug-studio",
     isActive: true
   },
   {
     id: "slide-3",
     type: "image",
-    src: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=80",
+    src: "/images/hero-bg.jpg",
     tagline: "HAND-KNOTTED ARTISTRY",
     title: "The Heritage Collection",
     primaryBtnText: "EXPLORE RARE FINDS",
@@ -192,20 +190,33 @@ const Hero = () => {
           transition={{ duration: 0.8 }}
         >
           {activeSlide.type === "video" ? (
-            <video 
-              ref={videoRef}
-              src={activeSlide.src} 
-              autoPlay 
-              muted 
-              playsInline 
-              onEnded={handleVideoEnded}
-              className="h-full w-full object-cover"
-              style={{ mixBlendMode: 'normal' }}
-            />
+            <>
+              <img
+                src="/images/hero-bg.jpg"
+                alt="Safina Carpets"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              <video 
+                ref={videoRef}
+                src={activeSlide.src} 
+                poster="/images/hero-bg.jpg"
+                autoPlay 
+                muted 
+                playsInline 
+                onEnded={handleVideoEnded}
+                className="relative h-full w-full object-cover"
+                style={{ mixBlendMode: 'normal' }}
+              />
+            </>
           ) : (
-            <div 
-              className="h-full w-full bg-cover bg-center bg-no-repeat transition-all duration-700 transform scale-105"
-              style={{ backgroundImage: `url(${activeSlide.src})` }}
+            <img
+              src={activeSlide.src || "/images/hero-bg.jpg"}
+              alt={activeSlide.title?.replace(/\n/g, " ") || "Safina Carpets"}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = "/images/hero-bg.jpg";
+              }}
+              className="h-full w-full object-cover transition-all duration-700 transform scale-105"
             />
           )}
 
@@ -265,7 +276,7 @@ const Hero = () => {
         <>
           <button 
             onClick={prevSlide} 
-            className="absolute left-4 md:left-8 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-black/30 hover:bg-black/60 text-white/80 hover:text-white transition-all duration-300 backdrop-blur-sm border border-white/10"
+            className="hidden sm:flex items-center justify-center absolute left-4 md:left-8 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-black/30 hover:bg-black/60 text-white/80 hover:text-white transition-all duration-300 backdrop-blur-sm border border-white/10"
             aria-label="Previous Slide"
           >
             <ChevronLeft size={28} />
@@ -273,7 +284,7 @@ const Hero = () => {
 
           <button 
             onClick={nextSlide} 
-            className="absolute right-4 md:right-8 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-black/30 hover:bg-black/60 text-white/80 hover:text-white transition-all duration-300 backdrop-blur-sm border border-white/10"
+            className="hidden sm:flex items-center justify-center absolute right-4 md:right-8 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-black/30 hover:bg-black/60 text-white/80 hover:text-white transition-all duration-300 backdrop-blur-sm border border-white/10"
             aria-label="Next Slide"
           >
             <ChevronRight size={28} />
@@ -310,16 +321,13 @@ const Hero = () => {
         <ChevronDown size={36} strokeWidth={1.5} />
       </motion.button>
 
-      <Chatbot />
-      <WhatsApp />
-
       {showBackToTop && (
         <button 
           onClick={scrollToTop} 
-          className="fixed bottom-8 right-8 z-50 p-3 bg-[#860a0c] text-white rounded-full shadow-lg hover:bg-red-900 transition-all duration-300"
+          className="fixed bottom-20 right-4 z-[890] p-3 bg-[#860a0c] text-white rounded-full shadow-lg hover:bg-red-900 transition-all duration-300"
           aria-label="Back to top"
         >
-          <ChevronDown size={24} className="rotate-180" />
+          <ChevronDown size={22} className="rotate-180" />
         </button>
       )}
     </section>

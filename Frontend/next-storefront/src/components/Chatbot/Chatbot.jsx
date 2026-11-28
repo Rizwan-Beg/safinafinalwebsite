@@ -3,16 +3,49 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { getCurrentCustomer } from "../../lib/medusa-auth";
 
 const MEDUSA_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000";
-const PUB_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY;
+const PUB_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "";
 
 const hdrs = {
   "Content-Type": "application/json",
-  "x-publishable-api-key": PUB_KEY,
+  ...(PUB_KEY ? { "x-publishable-api-key": PUB_KEY } : {}),
 };
 
 export default function Chatbot() {
   const [isOpen, setIsOpen]           = useState(false);
   const [activeTab, setActiveTab]     = useState("bot");
+  const [mobileVp, setMobileVp]       = useState({ isMobile: false, height: 0, offsetTop: 0 });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncViewport = () => {
+      const vv = window.visualViewport;
+      const isMobile = window.innerWidth < 640;
+      setMobileVp({
+        isMobile,
+        height: vv ? vv.height : window.innerHeight,
+        offsetTop: vv ? vv.offsetTop : 0,
+      });
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    window.visualViewport?.addEventListener("resize", syncViewport);
+    window.visualViewport?.addEventListener("scroll", syncViewport);
+    return () => {
+      window.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("scroll", syncViewport);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (mobileVp.isMobile && isOpen) {
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = "";
+      };
+    }
+  }, [mobileVp.isMobile, isOpen]);
 
   // Auth
   const [customer, setCustomer]       = useState(null);
@@ -28,9 +61,24 @@ export default function Chatbot() {
   const [agentStatus, setAgentStatus] = useState("idle");
   const [unreadAgent, setUnreadAgent] = useState(0);
 
-  const [sessionId] = useState(
-    () => "user-" + Math.random().toString(36).substring(7)
-  );
+  // Agent Support pre-chat enquiry form
+  const [agentName, setAgentName]               = useState("");
+  const [agentEmail, setAgentEmail]             = useState("");
+  const [agentEnquiry, setAgentEnquiry]         = useState("");
+  const [agentFormError, setAgentFormError]     = useState("");
+  const [agentFormLoading, setAgentFormLoading] = useState(false);
+  const [agentFormSubmitted, setAgentFormSubmitted] = useState(false);
+
+  const [sessionId] = useState(() => {
+    if (typeof window !== "undefined") {
+      const existing = window.sessionStorage.getItem("safina_chat_session");
+      if (existing) return existing;
+      const created = "user-" + Math.random().toString(36).substring(2, 10);
+      window.sessionStorage.setItem("safina_chat_session", created);
+      return created;
+    }
+    return "user-" + Math.random().toString(36).substring(2, 10);
+  });
 
   const botEndRef   = useRef(null);
   const agentEndRef = useRef(null);
@@ -42,7 +90,15 @@ export default function Chatbot() {
   useEffect(() => {
     if (isOpen && authLoading) {
       getCurrentCustomer()
-        .then((c) => { setCustomer(c); setAuthLoading(false); })
+        .then((c) => {
+          setCustomer(c);
+          if (c) {
+            const fullName = `${c.first_name || ""} ${c.last_name || ""}`.trim();
+            if (fullName) setAgentName((prev) => prev || fullName);
+            if (c.email) setAgentEmail((prev) => prev || c.email);
+          }
+          setAuthLoading(false);
+        })
         .catch(() => setAuthLoading(false));
     }
   }, [isOpen, authLoading]);
@@ -59,15 +115,15 @@ export default function Chatbot() {
   }, []);
 
   useEffect(() => { if (isOpen) scrollToBottom(activeTab); }, [botMessages, agentMessages, activeTab, isOpen, scrollToBottom]);
-  useEffect(() => { if (isOpen && customer) setTimeout(() => inputRef.current?.focus(), 100); }, [activeTab, isOpen, customer]);
+  useEffect(() => { if (isOpen) setTimeout(() => inputRef.current?.focus(), 100); }, [activeTab, isOpen]);
 
   // ─── Polling ────────────────────────────────────────────────────────
   const syncMessages = useCallback(async () => {
-    if (!isOpen || !customer) return;
+    if (!isOpen) return;
     try {
       const res = await fetch(
         `${MEDUSA_URL}/store/chat?session_id=${sessionId}`,
-        { headers: { "x-publishable-api-key": PUB_KEY } }
+        { headers: PUB_KEY ? { "x-publishable-api-key": PUB_KEY } : {} }
       );
       if (!res.ok) return;
       const { messages } = await res.json();
@@ -96,55 +152,96 @@ export default function Chatbot() {
         return prev;
       });
     } catch (_) {}
-  }, [isOpen, sessionId, activeTab, agentStatus, customer]);
+  }, [isOpen, sessionId, activeTab, agentStatus]);
 
   useEffect(() => {
-    if (!isOpen || !customer) return;
+    if (!isOpen) return;
     const id = setInterval(syncMessages, 2500);
     return () => clearInterval(id);
-  }, [isOpen, syncMessages, customer]);
-
-  // ─── Handoff ────────────────────────────────────────────────────────
-  const triggerHandoff = useCallback(async () => {
-    if (handoffDone || !customer) return;
-    setHandoffDone(true);
-    setAgentStatus("connecting");
-    setAgentMessages(prev => [...prev, { role: "system", content: "Connecting you to a live agent..." }]);
-    try {
-      await fetch(`${MEDUSA_URL}/store/chat/handoff`, {
-        method: "POST",
-        headers: hdrs,
-        body: JSON.stringify({
-          session_id: sessionId,
-          customer_id: customer.id,
-          customer_name: `${customer.first_name || ""} ${customer.last_name || ""}`.trim()
-        }),
-      });
-      setAgentMessages(prev => [
-        ...prev.filter(m => m.role !== "system"),
-        { role: "system", content: "Connected! A support agent will respond shortly." },
-      ]);
-      setAgentStatus("connected");
-    } catch {
-      setAgentStatus("idle");
-      setHandoffDone(false);
-      setAgentMessages(prev => prev.filter(m => m.role !== "system"));
-    }
-  }, [handoffDone, sessionId, customer]);
+  }, [isOpen, syncMessages]);
 
   // ─── Tab Switch ─────────────────────────────────────────────────────
   const switchTab = (tab) => {
     setActiveTab(tab);
     if (tab === "agent") {
       setUnreadAgent(0);
-      if (!handoffDone && customer) triggerHandoff();
     }
-    if (customer) setTimeout(() => inputRef.current?.focus(), 50);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  // ─── Agent Pre-Chat Enquiry Submit ──────────────────────────────────
+  const handleAgentEnquirySubmit = async (e) => {
+    e.preventDefault();
+    if (agentFormLoading) return;
+
+    const trimmedName = agentName.trim();
+    const trimmedEmail = agentEmail.trim();
+    const trimmedEnquiry = agentEnquiry.trim();
+
+    if (!trimmedName || !trimmedEmail || !trimmedEnquiry) {
+      setAgentFormError("Please fill in your name, email, and message.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setAgentFormError("Please enter a valid email address.");
+      return;
+    }
+
+    setAgentFormError("");
+    setAgentFormLoading(true);
+    setAgentStatus("connecting");
+
+    const displayCustomerName = `${trimmedName} (${trimmedEmail})`;
+
+    try {
+      const handoffRes = await fetch(`${MEDUSA_URL}/store/chat/handoff`, {
+        method: "POST",
+        headers: hdrs,
+        body: JSON.stringify({
+          session_id: sessionId,
+          customer_id: customer?.id || null,
+          customer_name: displayCustomerName,
+        }),
+      });
+      if (!handoffRes.ok) throw new Error("Unable to connect to support.");
+
+      const msgRes = await fetch(`${MEDUSA_URL}/store/chat`, {
+        method: "POST",
+        headers: hdrs,
+        body: JSON.stringify({
+          session_id: sessionId,
+          message: `Name: ${trimmedName}\nEmail: ${trimmedEmail}\n\n${trimmedEnquiry}`,
+          history: [],
+          customer_id: customer?.id || null,
+          customer_name: displayCustomerName,
+          is_agent: true,
+        }),
+      });
+      if (!msgRes.ok) throw new Error("Unable to send your enquiry.");
+
+      setHandoffDone(true);
+      setAgentStatus("connected");
+      setAgentFormSubmitted(true);
+      setAgentMessages([
+        { role: "user", content: trimmedEnquiry },
+        {
+          role: "system",
+          content: `Thank you, ${trimmedName}. Your enquiry has been sent to our support team — an agent will respond here shortly. You can continue the conversation below.`,
+        },
+      ]);
+      setAgentEnquiry("");
+      setTimeout(() => inputRef.current?.focus(), 80);
+    } catch (err) {
+      setAgentStatus("idle");
+      setAgentFormError(err?.message || "Could not submit your enquiry. Please try again.");
+    } finally {
+      setAgentFormLoading(false);
+    }
   };
 
   // ─── Send Message ───────────────────────────────────────────────────
   const sendMessage = async () => {
-    if (!input.trim() || loading || !customer) return;
+    if (!input.trim() || loading) return;
     const text = input.trim();
     setInput("");
     setLoading(true);
@@ -153,8 +250,8 @@ export default function Chatbot() {
       session_id: sessionId,
       message: text,
       history: activeTab === "bot" ? botMessages : [],
-      customer_id: customer.id,
-      customer_name: `${customer.first_name || ""} ${customer.last_name || ""}`.trim(),
+      customer_id: customer?.id || null,
+      customer_name: customer ? `${customer.first_name || ""} ${customer.last_name || ""}`.trim() : "Guest Visitor",
     };
 
     if (activeTab === "bot") {
@@ -165,14 +262,14 @@ export default function Chatbot() {
           headers: hdrs,
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error("API request failed");
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "API request failed");
 
         if (data.status !== "agent_active") {
-          setBotMessages(prev => [...prev, { role: "assistant", content: data.answer }]);
+          setBotMessages(prev => [...prev, { role: "assistant", content: data.answer || "I'm here to help! Could you please rephrase that?" }]);
         }
       } catch (err) {
-        setBotMessages(prev => [...prev, { role: "system", content: "Error connecting to AI Assistant." }]);
+        setBotMessages(prev => [...prev, { role: "system", content: err?.message || "Error connecting to AI Assistant." }]);
       }
     } else {
       setAgentMessages(prev => [...prev, { role: "user", content: text }]);
@@ -203,30 +300,65 @@ export default function Chatbot() {
   // ─── Render ─────────────────────────────────────────────────────────
   return (
     <>
-      {/* Floating button */}
-      <div style={S.fabWrap}>
-        <button onClick={() => setIsOpen(!isOpen)} style={{...S.fab, transform: isOpen ? "scale(0.9)" : "scale(1)"}}>
-          {isOpen ? (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          ) : (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          )}
-        </button>
-        {!isOpen && unreadAgent > 0 && <div style={S.badge}>{unreadAgent}</div>}
-      </div>
+      {/* Floating button (hidden on mobile when chat is open full-screen) */}
+      {!(mobileVp.isMobile && isOpen) && (
+        <div style={S.fabWrap}>
+          <button onClick={() => setIsOpen(!isOpen)} style={{...S.fab, transform: isOpen ? "scale(0.9)" : "scale(1)"}}>
+            {isOpen ? (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            ) : (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            )}
+          </button>
+          {!isOpen && unreadAgent > 0 && <div style={S.badge}>{unreadAgent}</div>}
+        </div>
+      )}
 
       {isOpen && (
-        <div style={S.window}>
+        <div
+          style={
+            mobileVp.isMobile
+              ? {
+                  ...S.window,
+                  top: `${mobileVp.offsetTop}px`,
+                  bottom: "auto",
+                  left: 0,
+                  right: 0,
+                  width: "100vw",
+                  maxWidth: "100vw",
+                  height: `${mobileVp.height}px`,
+                  maxHeight: `${mobileVp.height}px`,
+                  borderRadius: 0,
+                }
+              : S.window
+          }
+        >
           {/* Header */}
           <div style={S.header}>
             <div style={S.headerTop}>
               <div style={S.headerTitle}>
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600" }}>Safina Carpets Assistant</h3>
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600", letterSpacing: "0.02em" }}>Safina Carpets Assistant</h3>
                 <div style={S.statusLine}>
                   <div style={S.statusDot}/>
-                  <span>{isBot ? "AI Assistant" : agentStatus === "connected" ? "Live Agent" : "Connecting..."}</span>
+                  <span>
+                    {isBot
+                      ? "AI Assistant"
+                      : agentStatus === "connected"
+                      ? "Live Agent"
+                      : agentStatus === "connecting"
+                      ? "Connecting..."
+                      : "Support Desk"}
+                  </span>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label="Close chat"
+                style={S.closeBtn}
+              >
+                ×
+              </button>
             </div>
             <div style={S.tabRow}>
               <button onClick={() => switchTab("bot")} style={{ ...S.tabBtn, ...(isBot ? S.activeTab : S.inactiveTab) }}>AI Bot</button>
@@ -238,53 +370,93 @@ export default function Chatbot() {
           </div>
 
           {/* Body */}
-          {!authLoading && !customer ? (
-            <div style={S.loginPrompt}>
-              <div style={{ fontSize: "40px", marginBottom: "16px" }}>🔒</div>
-              <h4 style={{ margin: "0 0 8px 0", color: "#333" }}>Members Only</h4>
-              <p style={{ fontSize: "14px", color: "#666", marginBottom: "20px" }}>
-                Please log in to your account to chat with our luxury concierge and support team.
-              </p>
-              <a href="/login" style={{...S.sendBtn, display: "inline-block", textDecoration: "none", textAlign: "center"}}>Log In to Chat</a>
-            </div>
-          ) : (
-            <>
-              {/* Two separate scroll panels — only one visible at a time */}
-              <div style={S.panelsWrap}>
-                {/* Bot panel */}
-                <div ref={botScrollRef} data-lenis-prevent style={{ ...S.panel, display: isBot ? "flex" : "none" }} onWheel={(e) => e.stopPropagation()}>
-                  {botMessages.length === 0 ? (
-                    <div style={S.welcome}>
-                      <div style={S.welcomeIcon}>✨</div>
-                      <div style={S.welcomeText}>
-                        Hi {customer?.first_name || ""}! I&apos;m the Safina Carpets AI Assistant.<br/>How can I help you today?
-                      </div>
+          <>
+            {/* Two separate scroll panels — only one visible at a time */}
+            <div style={S.panelsWrap}>
+              {/* Bot panel */}
+              <div ref={botScrollRef} data-lenis-prevent style={{ ...S.panel, display: isBot ? "flex" : "none" }} onWheel={(e) => e.stopPropagation()}>
+                {botMessages.length === 0 ? (
+                  <div style={S.welcome}>
+                    <div style={S.welcomeIcon}>✨</div>
+                    <div style={S.welcomeText}>
+                      Hi {customer?.first_name || ""}! I&apos;m the Safina Carpets AI Assistant.<br/>How can I help you today?
                     </div>
-                  ) : (
-                    botMessages.map((msg, i) => <Bubble key={`b-${i}`} msg={msg} />)
-                  )}
-                  {isBot && loading && <Typing />}
-                  <div ref={botEndRef} />
-                </div>
-
-                {/* Agent panel */}
-                <div ref={agentScrollRef} data-lenis-prevent style={{ ...S.panel, display: !isBot ? "flex" : "none" }} onWheel={(e) => e.stopPropagation()}>
-                  {agentMessages.length === 0 ? (
-                    <div style={S.welcome}>
-                      <div style={S.welcomeIcon}>👨‍💼</div>
-                      <div style={S.welcomeText}>
-                        Need human assistance?<br/>A support agent will be with you shortly.
-                      </div>
-                    </div>
-                  ) : (
-                    agentMessages.map((msg, i) => <Bubble key={`a-${i}`} msg={msg} />)
-                  )}
-                  {!isBot && loading && <Typing />}
-                  <div ref={agentEndRef} />
-                </div>
+                  </div>
+                ) : (
+                  botMessages.map((msg, i) => <Bubble key={`b-${i}`} msg={msg} />)
+                )}
+                {isBot && loading && <Typing />}
+                <div ref={botEndRef} />
               </div>
 
-              {/* Input */}
+              {/* Agent panel */}
+              <div ref={agentScrollRef} data-lenis-prevent style={{ ...S.panel, display: !isBot ? "flex" : "none" }} onWheel={(e) => e.stopPropagation()}>
+                {!agentFormSubmitted ? (
+                  <form onSubmit={handleAgentEnquirySubmit} style={S.enquiryCard}>
+                    <div style={{ fontSize: "24px", marginBottom: "6px" }}>👨‍💼</div>
+                    <h4 style={S.enquiryTitle}>Connect with Agent Support</h4>
+                    <p style={S.enquirySubtitle}>
+                      Please share your details and enquiry so a Safina Carpets specialist can assist you.
+                    </p>
+
+                    <label style={S.enquiryLabel}>
+                      Name
+                      <input
+                        type="text"
+                        value={agentName}
+                        onChange={(e) => setAgentName(e.target.value)}
+                        placeholder="Your full name"
+                        disabled={agentFormLoading}
+                        style={S.enquiryInput}
+                      />
+                    </label>
+
+                    <label style={S.enquiryLabel}>
+                      Email
+                      <input
+                        type="email"
+                        value={agentEmail}
+                        onChange={(e) => setAgentEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        disabled={agentFormLoading}
+                        style={S.enquiryInput}
+                      />
+                    </label>
+
+                    <label style={S.enquiryLabel}>
+                      Message / Enquiry
+                      <textarea
+                        rows={3}
+                        value={agentEnquiry}
+                        onChange={(e) => setAgentEnquiry(e.target.value)}
+                        placeholder="How can our team help you today?"
+                        disabled={agentFormLoading}
+                        style={{ ...S.enquiryInput, resize: "none", fontFamily: "inherit" }}
+                      />
+                    </label>
+
+                    {agentFormError && (
+                      <div style={S.enquiryError}>{agentFormError}</div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={agentFormLoading}
+                      style={{ ...S.enquirySubmitBtn, opacity: agentFormLoading ? 0.7 : 1 }}
+                    >
+                      {agentFormLoading ? "Submitting..." : "Submit Enquiry & Start Chat"}
+                    </button>
+                  </form>
+                ) : (
+                  agentMessages.map((msg, i) => <Bubble key={`a-${i}`} msg={msg} />)
+                )}
+                {!isBot && loading && <Typing />}
+                <div ref={agentEndRef} />
+              </div>
+            </div>
+
+            {/* Input */}
+            {(isBot || agentFormSubmitted) && (
               <div style={S.inputBox}>
                 <input
                   ref={inputRef}
@@ -303,12 +475,16 @@ export default function Chatbot() {
                   Send
                 </button>
               </div>
-            </>
-          )}
+            )}
+          </>
         </div>
       )}
 
       <style>{`
+        @keyframes chatPopIn {
+          from { opacity: 0; transform: translateY(10px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
         @keyframes pulse {
           0% { transform: scale(0.95); opacity: 0.5; }
           50% { transform: scale(1.1); opacity: 1; }
@@ -353,18 +529,18 @@ function Bubble({ msg }) {
         padding: "12px 16px",
         maxWidth: "80%",
         whiteSpace: "pre-wrap",
-        fontSize: "14px",
-        lineHeight: "1.4",
+        fontSize: "13.5px",
+        lineHeight: "1.5",
         wordWrap: "break-word",
         borderRadius: "18px",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+        boxShadow: isUser ? "0 2px 8px rgba(134, 10, 12, 0.18)" : "0 1px 3px rgba(0,0,0,0.05)",
         backgroundColor: isUser ? "#860A0C" : "white",
-        color: isUser ? "white" : "#333",
-        border: isUser ? "none" : "1px solid #e0e0e0",
+        color: isUser ? "white" : "#262626",
+        border: isUser ? "none" : "1px solid rgba(0,0,0,0.07)",
         borderBottomRightRadius: isUser ? "4px" : "18px",
         borderBottomLeftRadius: isUser ? "18px" : "4px",
       }}>
-        {msg.isAgent && <div style={{fontSize:"10px", color:"#6a1b9a", marginBottom:"4px", fontWeight:"bold"}}>LIVE AGENT</div>}
+        {msg.isAgent && <div style={{fontSize:"10px", color:"#860A0C", marginBottom:"4px", fontWeight:"600", letterSpacing:"0.06em"}}>LIVE AGENT</div>}
         {msg.content}
       </div>
     </div>
@@ -391,13 +567,14 @@ const dotStyle = {
 /* ─── Styles ─────────────────────────────────────────────────────────── */
 const S = {
   fabWrap: {
-    position: "fixed", bottom: "24px", right: "24px", zIndex: 1000,
+    position: "fixed", bottom: "16px", right: "16px", zIndex: 1040,
   },
   fab: {
-    width: "60px", height: "60px", borderRadius: "50%",
-    backgroundColor: "#860A0C", color: "white", border: "none", cursor: "pointer",
+    width: "52px", height: "52px", borderRadius: "50%",
+    background: "linear-gradient(135deg, #860A0C 0%, #5c070b 100%)",
+    color: "white", border: "1px solid rgba(255,255,255,0.18)", cursor: "pointer",
     display: "flex", alignItems: "center", justifyContent: "center",
-    boxShadow: "0 6px 20px rgba(134, 10, 12, 0.4)",
+    boxShadow: "0 8px 24px rgba(134, 10, 12, 0.38)",
     transition: "transform 0.2s ease, box-shadow 0.2s ease",
   },
   badge: {
@@ -407,21 +584,36 @@ const S = {
     boxShadow: "0 2px 5px rgba(0,0,0,0.2)",
   },
   window: {
-    position: "fixed", bottom: "90px", right: "20px",
-    width: "380px", height: "600px",
+    position: "fixed", bottom: "78px", right: "12px",
+    width: "380px", maxWidth: "calc(100vw - 24px)", height: "540px", maxHeight: "calc(100dvh - 148px)",
     backgroundColor: "white", borderRadius: "20px",
-    boxShadow: "0 10px 40px rgba(0,0,0,0.15)", border: "1px solid #eaeaea",
+    boxShadow: "0 18px 48px rgba(0,0,0,0.22)", border: "1px solid rgba(0,0,0,0.08)",
     display: "flex", flexDirection: "column", overflow: "hidden",
-    zIndex: 1000,
+    zIndex: 1050,
+    animation: "chatPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
     fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
   },
   header: {
-    background: "linear-gradient(135deg, #860A0C 0%, #6a1b9a 100%)",
+    background: "linear-gradient(135deg, #860A0C 0%, #580814 55%, #3b0818 100%)",
     color: "white", padding: "0", flexShrink: 0,
   },
   headerTop: {
     display: "flex", justifyContent: "space-between", alignItems: "center",
-    padding: "20px 20px 10px 20px",
+    padding: "18px 20px 12px 20px",
+  },
+  closeBtn: {
+    background: "rgba(255,255,255,0.12)",
+    border: "none",
+    color: "white",
+    width: "28px",
+    height: "28px",
+    borderRadius: "50%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: "18px",
+    lineHeight: 1,
+    cursor: "pointer",
   },
   headerTitle: { display: "flex", flexDirection: "column" },
   statusLine: {
@@ -482,20 +674,82 @@ const S = {
     alignItems: "center", justifyContent: "center",
     padding: "30px", textAlign: "center", backgroundColor: "#F3F5F6",
   },
+  enquiryCard: {
+    backgroundColor: "white",
+    border: "1px solid rgba(0,0,0,0.08)",
+    borderRadius: "16px",
+    padding: "18px",
+    boxShadow: "0 4px 16px rgba(0,0,0,0.04)",
+    display: "flex",
+    flexDirection: "column",
+    gap: "10px",
+  },
+  enquiryTitle: {
+    margin: 0,
+    fontSize: "15px",
+    fontWeight: "600",
+    color: "#1f2937",
+  },
+  enquirySubtitle: {
+    margin: "0 0 4px 0",
+    fontSize: "12.5px",
+    lineHeight: "1.45",
+    color: "#6b7280",
+  },
+  enquiryLabel: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "4px",
+    fontSize: "11.5px",
+    fontWeight: "600",
+    color: "#374151",
+  },
+  enquiryInput: {
+    width: "100%",
+    boxSizing: "border-box",
+    padding: "9px 12px",
+    border: "1px solid #e4e4e7",
+    borderRadius: "10px",
+    outline: "none",
+    fontSize: "16px",
+    backgroundColor: "#f8f9fa",
+    color: "#1f2937",
+  },
+  enquiryError: {
+    fontSize: "12px",
+    color: "#b91c1c",
+    backgroundColor: "#fef2f2",
+    border: "1px solid #fecaca",
+    borderRadius: "8px",
+    padding: "7px 10px",
+  },
+  enquirySubmitBtn: {
+    background: "linear-gradient(135deg, #860A0C 0%, #580814 100%)",
+    color: "white",
+    border: "none",
+    padding: "11px 16px",
+    borderRadius: "12px",
+    fontSize: "13.5px",
+    fontWeight: "500",
+    cursor: "pointer",
+    marginTop: "4px",
+    boxShadow: "0 3px 10px rgba(134, 10, 12, 0.22)",
+  },
 
   inputBox: {
-    display: "flex", borderTop: "1px solid #e0e0e0",
-    padding: "12px", backgroundColor: "white", flexShrink: 0,
+    display: "flex", alignItems: "center", borderTop: "1px solid #ececec",
+    padding: "10px 14px calc(10px + env(safe-area-inset-bottom)) 14px", backgroundColor: "white", flexShrink: 0,
   },
   input: {
-    flex: 1, padding: "12px 16px", border: "1px solid #e0e0e0",
-    borderRadius: "20px", outline: "none", fontSize: "14px",
-    backgroundColor: "#E8EBF0", transition: "border 0.2s",
+    flex: 1, padding: "11px 16px", border: "1px solid #e4e4e7",
+    borderRadius: "22px", outline: "none", fontSize: "16px",
+    backgroundColor: "#f5f6f8", color: "#1f2937", transition: "border 0.2s, background-color 0.2s",
   },
   sendBtn: {
-    background: "linear-gradient(135deg, #860A0C 0%, #6a1b9a 100%)",
-    color: "white", border: "none", padding: "12px 20px",
-    borderRadius: "20px", marginLeft: "8px", fontSize: "14px",
+    background: "linear-gradient(135deg, #860A0C 0%, #580814 100%)",
+    color: "white", border: "none", padding: "11px 20px",
+    borderRadius: "22px", marginLeft: "8px", fontSize: "13.5px",
     fontWeight: "500", cursor: "pointer", transition: "all 0.2s ease",
+    boxShadow: "0 3px 10px rgba(134, 10, 12, 0.22)",
   },
 };

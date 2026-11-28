@@ -1,5 +1,6 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { CHATBOT_MODULE } from "../../../modules/chatbot"
+import { notifyAdminNewCustomerMessage } from "../../../utils/whatsapp-cloud"
 
 export const POST = async (
   req: MedusaRequest,
@@ -44,44 +45,64 @@ export const POST = async (
 
   // 3. Check Status
   if (conversation.status === "agent_active") {
-    // Human is handling it, just return success
-    return res.json({ 
+    // Forward customer message to Admin WhatsApp (non-blocking for chat UX, errors logged safely)
+    try {
+      await notifyAdminNewCustomerMessage({
+        conversationId: conversation.id,
+        sessionId: session_id,
+        customerName: conversation.customer_name || customer_name || null,
+        message,
+      })
+    } catch (waErr) {
+      console.warn("WhatsApp admin notification error:", waErr)
+    }
+
+    return res.json({
       answer: "Message sent to agent.",
-      status: "agent_active"
+      status: "agent_active",
     })
   }
 
   // 4. Forward to Python Bot (Bot Active)
-  try {
-    const chatbotUrl = process.env.CHATBOT_URL || "http://localhost:8001";
-    const pythonRes = await fetch(`${chatbotUrl}/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        session_id,
-        message,
-        history
+  const primaryUrl = (process.env.CHATBOT_URL || "http://127.0.0.1:8001").replace(/\/$/, "")
+  const candidateUrls = Array.from(new Set([primaryUrl, "http://127.0.0.1:8001"]))
+
+  for (const baseUrl of candidateUrls) {
+    try {
+      const pythonRes = await fetch(`${baseUrl}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id,
+          message,
+          history: (history || []).slice(-10),
+        }),
+        signal: AbortSignal.timeout(15000),
       })
-    })
 
-    if (!pythonRes.ok) {
-      throw new Error("Python backend failed")
+      if (!pythonRes.ok) {
+        const errText = await pythonRes.text().catch(() => "")
+        throw new Error(`Python backend HTTP ${pythonRes.status}: ${errText}`)
+      }
+
+      const data = await pythonRes.json()
+
+      // 5. Save Bot Answer
+      await chatbotService.createMessages({
+        conversation_id: conversation.id,
+        sender_type: "bot",
+        content: data.answer,
+      })
+
+      return res.json(data)
+    } catch (error: any) {
+      console.warn(`Chatbot attempt failed at ${baseUrl}:`, error?.message || error)
     }
-
-    const data = await pythonRes.json()
-
-    // 5. Save Bot Answer
-    await chatbotService.createMessages({
-      conversation_id: conversation.id,
-      sender_type: "bot",
-      content: data.answer,
-    })
-
-    return res.json(data)
-  } catch (error) {
-    console.error("Chatbot Error:", error)
-    return res.status(500).json({ error: "Failed to connect to AI" })
   }
+
+  return res.status(503).json({
+    error: "Our AI Assistant is temporarily unavailable. Please try again or switch to Agent Support.",
+  })
 }
 
 export const GET = async (
