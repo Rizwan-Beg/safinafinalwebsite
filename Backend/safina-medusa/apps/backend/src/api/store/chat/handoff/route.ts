@@ -1,5 +1,6 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { CHATBOT_MODULE } from "../../../../modules/chatbot"
+import { setConversationSupportState } from "../../../../utils/telegram-support"
 
 export const POST = async (
   req: MedusaRequest,
@@ -8,7 +9,7 @@ export const POST = async (
   const chatbotService = req.scope.resolve(CHATBOT_MODULE)
   const { session_id, customer_id, customer_name } = req.body as any
 
-  let conversations = await chatbotService.listConversations({
+  const conversations = await chatbotService.listConversations({
     session_id
   })
   
@@ -27,6 +28,14 @@ export const POST = async (
       ...(customer_name ? { customer_name } : {}),
     })
   }
+
+  await setConversationSupportState(
+    conversation.id,
+    session_id,
+    "human_requested"
+  ).catch((err) => {
+    console.warn("[Telegram] Could not update handoff state:", err)
+  })
 
   return res.json({ success: true, status: "agent_active" })
 }

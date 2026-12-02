@@ -1,6 +1,10 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { CHATBOT_MODULE } from "../../../modules/chatbot"
-import { notifyAdminNewCustomerMessage } from "../../../utils/whatsapp-cloud"
+import {
+  getOrCreateTelegramConversationState,
+  notifyAdminNewCustomerMessage,
+  setConversationSupportState,
+} from "../../../utils/telegram-support"
 
 export const POST = async (
   req: MedusaRequest,
@@ -9,13 +13,19 @@ export const POST = async (
   const chatbotService = req.scope.resolve(CHATBOT_MODULE)
   const { session_id, message, history, is_agent, customer_id, customer_name } = req.body as any
 
+  if (!session_id || !message) {
+    return res.status(400).json({ error: "session_id and message are required" })
+  }
+
   // 1. Fetch or Create Conversation
-  let conversations = await chatbotService.listConversations({
+  const conversations = await chatbotService.listConversations({
     session_id
   })
   
   let conversation = conversations[0]
+  let isFirstEnquiry = false
   if (!conversation) {
+    isFirstEnquiry = Boolean(is_agent)
     conversation = await chatbotService.createConversations({
       session_id,
       customer_id: customer_id || null,
@@ -23,17 +33,24 @@ export const POST = async (
       status: is_agent ? "agent_active" : "bot_active"
     })
   } else if (is_agent && conversation.status !== "agent_active") {
-    // Force agent active if they explicitly sent from agent tab
+    isFirstEnquiry = true
     conversation = await chatbotService.updateConversations({
       id: conversation.id,
-      status: "agent_active"
+      status: "agent_active",
+      ...(customer_name ? { customer_name } : {}),
     })
   } else if (!is_agent && conversation.status === "agent_active") {
-    // User switched back to bot tab — restore bot mode so AI replies again
-    conversation = await chatbotService.updateConversations({
-      id: conversation.id,
-      status: "bot_active"
-    })
+    // Check if human support is actively engaged vs resolved
+    const tgState = await getOrCreateTelegramConversationState({
+      conversationId: conversation.id,
+      sessionId: session_id,
+    }).catch(() => null)
+    if (!tgState || tgState.supportState === "resolved" || tgState.supportState === "ai_active") {
+      conversation = await chatbotService.updateConversations({
+        id: conversation.id,
+        status: "bot_active",
+      })
+    }
   }
 
   // 2. Save User Message
@@ -43,27 +60,30 @@ export const POST = async (
     content: message,
   })
 
-  // 3. Check Status
-  if (conversation.status === "agent_active") {
-    // Forward customer message to Admin WhatsApp (non-blocking for chat UX, errors logged safely)
+  // 3. Check Status (AI must NOT reply while human support is active/requested)
+  if (conversation.status === "agent_active" || is_agent) {
     try {
       await notifyAdminNewCustomerMessage({
         conversationId: conversation.id,
         sessionId: session_id,
         customerName: conversation.customer_name || customer_name || null,
         message,
+        isFirstEnquiry,
       })
-    } catch (waErr) {
-      console.warn("WhatsApp admin notification error:", waErr)
+    } catch (tgErr) {
+      console.warn("[Telegram] Notification failed:", tgErr)
     }
 
-    return res.json({
+    return res.json({ 
       answer: "Message sent to agent.",
-      status: "agent_active",
+      status: "agent_active"
     })
   }
 
-  // 4. Forward to Python Bot (Bot Active)
+  // Ensure AI state is recorded
+  await setConversationSupportState(conversation.id, session_id, "ai_active").catch(() => {})
+
+  // 4. Forward to Python Bot (Bot Active / ai_active)
   const primaryUrl = (process.env.CHATBOT_URL || "http://127.0.0.1:8001").replace(/\/$/, "")
   const candidateUrls = Array.from(new Set([primaryUrl, "http://127.0.0.1:8001"]))
 

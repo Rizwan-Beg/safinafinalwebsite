@@ -572,7 +572,7 @@ const S = {
   fab: {
     width: "52px", height: "52px", borderRadius: "50%",
     background: "linear-gradient(135deg, #860A0C 0%, #5c070b 100%)",
-    color: "white", border: "1px solid rgba(255,255,255,0.18)", cursor: "pointer",
+    color: "white", border: "none", outline: "none", cursor: "pointer",
     display: "flex", alignItems: "center", justifyContent: "center",
     boxShadow: "0 8px 24px rgba(134, 10, 12, 0.38)",
     transition: "transform 0.2s ease, box-shadow 0.2s ease",
@@ -586,8 +586,8 @@ const S = {
   window: {
     position: "fixed", bottom: "78px", right: "12px",
     width: "380px", maxWidth: "calc(100vw - 24px)", height: "540px", maxHeight: "calc(100dvh - 148px)",
-    backgroundColor: "white", borderRadius: "20px",
-    boxShadow: "0 18px 48px rgba(0,0,0,0.22)", border: "1px solid rgba(0,0,0,0.08)",
+    backgroundColor: "#f8f9fa", borderRadius: "20px",
+    boxShadow: "0 18px 48px rgba(0,0,0,0.22)", border: "none", outline: "none",
     display: "flex", flexDirection: "column", overflow: "hidden",
     zIndex: 1050,
     animation: "chatPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)",

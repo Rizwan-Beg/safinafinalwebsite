@@ -64,11 +64,6 @@ export default defineMiddlewares({
       bodyParser: { preserveRawBody: true },
     },
     {
-      method: ["POST"],
-      matcher: "/webhooks/whatsapp*",
-      bodyParser: { preserveRawBody: true },
-    },
-    {
       matcher: "/store/appointments*",
       middlewares: [
         cors(storeCorsOptions),
