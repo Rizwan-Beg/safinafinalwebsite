@@ -262,7 +262,7 @@ const ShippingPolicy = () => {
                 <div>
                   <h3 className="text-lg font-medium text-gray-800 mb-2">Customs & Duties</h3>
                   <ul className="list-disc list-inside text-gray-700 mb-4 space-y-2">
-                    <li>Customs duties and taxes are buyer's responsibility</li>
+                    <li>Customs duties and taxes are buyer&apos;s responsibility</li>
                     <li>Accurate product declarations for customs clearance</li>
                     <li>Assistance with customs documentation</li>
                     <li>Delays possible due to customs inspection</li>

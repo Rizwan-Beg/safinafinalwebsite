@@ -16,6 +16,28 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const rateLimitBuckets = new Map<string, number[]>();
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const recent = (rateLimitBuckets.get(ip) || []).filter((ts) => ts > windowStart);
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    rateLimitBuckets.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  rateLimitBuckets.set(ip, recent);
+  if (rateLimitBuckets.size > 1000) {
+    for (const [k, v] of rateLimitBuckets) {
+      if (v.every((ts) => ts <= windowStart)) rateLimitBuckets.delete(k);
+    }
+  }
+  return false;
+}
+
 async function runLocalCliAnalysis(buffer: Buffer, safeExt: string) {
   if (process.env.NODE_ENV === "production") {
     return null;
@@ -87,6 +109,17 @@ function rewriteVisualizerImageUrl(rawUrl: unknown): unknown {
 
 export async function POST(req: NextRequest) {
   try {
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "unknown";
+    if (isRateLimited(clientIp)) {
+      return NextResponse.json(
+        { error: "Too many room analysis requests. Please wait a minute and try again." },
+        { status: 429 }
+      );
+    }
+
     const formData = await req.formData();
 
     if (formData.has("room_path")) {
@@ -132,7 +165,7 @@ export async function POST(req: NextRequest) {
       ? ["http://127.0.0.1:8000/api/analyze-room"]
       : [];
 
-    let analysis: any = null;
+    let analysis: Record<string, unknown> | null = null;
 
     for (const endpoint of candidateEndpoints) {
       try {

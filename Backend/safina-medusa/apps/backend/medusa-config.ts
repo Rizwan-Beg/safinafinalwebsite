@@ -2,15 +2,36 @@ import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
+const INSECURE_DEFAULTS = new Set([
+  'supersecret',
+  'safina_dev_jwt_secret_change_in_production',
+  'safina_dev_cookie_secret_change_in_production',
+  'replace_with_64_char_hex_secret',
+])
+
+const isProd = process.env.NODE_ENV === 'production'
+const jwtSecret = process.env.JWT_SECRET?.trim()
+const cookieSecret = process.env.COOKIE_SECRET?.trim()
+
+if (isProd) {
+  if (!jwtSecret || INSECURE_DEFAULTS.has(jwtSecret)) {
+    throw new Error('JWT_SECRET must be set to a strong random value in production')
+  }
+  if (!cookieSecret || INSECURE_DEFAULTS.has(cookieSecret)) {
+    throw new Error('COOKIE_SECRET must be set to a strong random value in production')
+  }
+}
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
+    ...(process.env.REDIS_URL ? { redisUrl: process.env.REDIS_URL } : {}),
     http: {
-      storeCors: process.env.STORE_CORS!,
-      adminCors: process.env.ADMIN_CORS!,
-      authCors: process.env.AUTH_CORS!,
-      jwtSecret: process.env.JWT_SECRET || "supersecret",
-      cookieSecret: process.env.COOKIE_SECRET || "supersecret",
+      storeCors: process.env.STORE_CORS || 'http://localhost:3000',
+      adminCors: process.env.ADMIN_CORS || 'http://localhost:9000,http://localhost:7001',
+      authCors: process.env.AUTH_CORS || 'http://localhost:3000,http://localhost:9000',
+      jwtSecret: jwtSecret || 'supersecret',
+      cookieSecret: cookieSecret || 'supersecret',
     }
   },
   modules: [

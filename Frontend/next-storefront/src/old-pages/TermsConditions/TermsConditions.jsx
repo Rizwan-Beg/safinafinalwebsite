@@ -21,7 +21,7 @@ const TermsConditions = () => {
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 mb-4">1. Introduction</h2>
               <p className="text-gray-700 leading-relaxed mb-4">
-                Welcome to Safina Carpets Traders ("we," "our," or "us"). These Terms and Conditions ("Terms") 
+                Welcome to Safina Carpets Traders (&ldquo;we,&rdquo; &ldquo;our,&rdquo; or &ldquo;us&rdquo;). These Terms and Conditions (&ldquo;Terms&rdquo;) 
                 govern your use of our website and services. By accessing or using our website, you agree to be 
                 bound by these Terms. If you do not agree with any part of these terms, you may not use our services.
               </p>

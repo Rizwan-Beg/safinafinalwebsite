@@ -112,6 +112,7 @@ const CheckoutNew = () => {
             headers: {
               "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
             },
+            signal: AbortSignal.timeout(15000),
           });
           if (res.ok) {
             const { regions } = await res.json();
@@ -177,6 +178,7 @@ const CheckoutNew = () => {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ cart_id: cart.id }),
+        signal: AbortSignal.timeout(25000),
       });
       const orderData = await orderRes.json().catch(() => ({}));
 
@@ -200,7 +202,7 @@ const CheckoutNew = () => {
       const options = {
         key: razorpayKey,
         amount: orderData.amount,
-        currency: "INR",
+        currency: orderData.currency || "INR",
         name: "Safina Carpets",
         description: "Luxury Heritage Purchase",
         image: "/logo.jpg",
@@ -227,6 +229,7 @@ const CheckoutNew = () => {
                 "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "",
                 ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
               },
+              signal: AbortSignal.timeout(30000),
               body: JSON.stringify({
                 cart_id: cart.id,
                 razorpay_payment_id: response.razorpay_payment_id,

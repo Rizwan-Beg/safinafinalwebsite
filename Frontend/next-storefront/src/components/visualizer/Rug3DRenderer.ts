@@ -235,7 +235,7 @@ export class Rug3DRenderer {
     const w = H[6] * floorM.x + H[7] * floorM.y + H[8];
     if (Math.abs(w) < 1e-12) return null;
 
-    let imgU = x / w;
+    const imgU = x / w;
     let imgV = y / w;
 
     // 2. Physical vertical elevation displacement:

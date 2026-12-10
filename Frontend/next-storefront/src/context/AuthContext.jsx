@@ -108,15 +108,12 @@ export function AuthProvider({ children }) {
   };
 
   const sendVerificationEmail = async () => {
-    console.warn(
-      "sendVerificationEmail is not natively supported by Medusa without a plugin."
-    );
+    throw new Error("Email verification is not enabled; accounts are active upon sign up.");
   };
 
   const verifyToken = async (token) => {
-    // Validates incoming token or confirms email verification
     if (!token) throw new Error("Invalid or missing verification token.");
-    return { success: true, message: "Your email has been verified successfully. Welcome to Safina Carpets!" };
+    throw new Error("Email verification links are not enabled. Please sign in directly.");
   };
 
   const logout = async () => {

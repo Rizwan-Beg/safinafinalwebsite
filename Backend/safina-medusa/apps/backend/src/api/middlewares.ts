@@ -23,10 +23,18 @@ const storeCorsOptions = {
 }
 
 const adminCspMiddleware = (_req: MedusaRequest, res: MedusaResponse, next: any) => {
-  // Allow Cloudinary/remote thumbnails inside Medusa Admin dashboard only
+  // Restrict Admin CSP while allowing Medusa Dashboard assets & Cloudinary thumbnails
   res.setHeader(
     "Content-Security-Policy",
-    "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; img-src * data: blob: 'unsafe-inline';"
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https://res.cloudinary.com https:",
+      "connect-src 'self' https: http://localhost:* http://127.0.0.1:* ws://localhost:* wss:",
+      "frame-ancestors 'self'",
+    ].join("; ")
   )
   next()
 }
@@ -79,6 +87,11 @@ export default defineMiddlewares({
       middlewares: [cors(storeCorsOptions)],
     },
     {
+      method: ["POST"],
+      matcher: "/store/chat*",
+      bodyParser: { sizeLimit: "8mb" },
+    },
+    {
       matcher: "/store/hero-slider*",
       middlewares: [cors(storeCorsOptions)],
     },
@@ -114,7 +127,7 @@ export default defineMiddlewares({
       matcher: "/store/visualizations*",
       middlewares: [
         cors(storeCorsOptions),
-        authenticate("customer", ["session", "bearer"], { allowUnauthenticated: true }),
+        authenticate("customer", ["session", "bearer"]),
       ],
     },
     {

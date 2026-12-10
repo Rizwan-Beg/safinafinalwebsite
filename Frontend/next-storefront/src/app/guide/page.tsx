@@ -366,7 +366,13 @@ export default function GuidePage() {
       .then((data) => {
         if (Array.isArray(data?.chapters) && data.chapters.length > 0) {
           setRoomData(
-            data.chapters.map((ch: any) => ({
+            data.chapters.map((ch: {
+              slug?: string;
+              id: string;
+              title: string;
+              hero_image?: string;
+              layouts?: typeof defaultRoomData[number]["layouts"];
+            }) => ({
               id: ch.slug || ch.id,
               title: ch.title,
               heroImage: ch.hero_image || "",

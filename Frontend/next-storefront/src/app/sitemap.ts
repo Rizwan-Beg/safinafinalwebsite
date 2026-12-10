@@ -38,7 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
     if (res.ok) {
       const data = await res.json();
-      productRoutes = (data.products || []).map((p: any) => ({
+      productRoutes = (data.products || []).map((p: { id: string; updated_at?: string }) => ({
         url: `${baseUrl}/purchase/${p.id}`,
         lastModified: p.updated_at ? new Date(p.updated_at) : now,
         changeFrequency: "weekly" as const,

@@ -321,6 +321,9 @@ export default function RoomVisualizer({
   const sp = useSearchParams();
   const router = useRouter();
   const rugUrl = sp.get("rugUrl");
+  const rugNameParam = sp.get("rugName");
+  const rugProductIdParam = sp.get("productId");
+  const useChatRoomParam = sp.get("useChatRoom");
   const isVisdeckEmbed = embedded || sp.get("embed") === "visdeck";
   const visualizerLabel = isVisdeckEmbed ? "VIZDECK Rug Visualizer" : "Safina Room Visualizer";
   const collectionLabel = isVisdeckEmbed ? "VIZDECK Collection" : "Safina Collection";
@@ -786,9 +789,31 @@ export default function RoomVisualizer({
   );
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (useChatRoomParam === "1" && !room) {
+      const savedRoom = window.sessionStorage.getItem("safina_vizdeck_pending_room");
+      if (savedRoom) {
+        setRoom({
+          name: "Uploaded Room",
+          src: savedRoom,
+          floor: defaultFloorQuad(),
+          floorSize: { widthFt: 10.5, depthFt: 11.5 },
+          roomType: "Living Room",
+        });
+        setAnalysisStatus("idle");
+        setStep("canvas");
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useChatRoomParam]);
+
+  useEffect(() => {
     if (rugUrl && step === "canvas" && !placedFromUrl.current) {
       placedFromUrl.current = true;
-      const t = setTimeout(() => place(rugUrl, "Selected Rug", "url", SIZES[sizeIdx]), 400);
+      const t = setTimeout(
+        () => place(rugUrl, rugNameParam || "Selected Rug", rugProductIdParam || "url", SIZES[sizeIdx]),
+        400
+      );
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

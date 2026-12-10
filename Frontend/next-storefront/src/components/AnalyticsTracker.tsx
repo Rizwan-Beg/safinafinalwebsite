@@ -20,7 +20,7 @@ export function trackStorefrontEvent(
     product_id?: string;
     product_title?: string;
     search_query?: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
   }
 ) {
   if (typeof window === "undefined") return;

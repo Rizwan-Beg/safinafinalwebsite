@@ -130,8 +130,16 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     }
 
     let currencyCode = cart.currency_code || "inr";
-    if (cart.region_id === "reg_01KRQKQ7G3BFCGV3NT7HT91ZJA") {
-      currencyCode = "inr";
+    if (!cart.currency_code && cart.region_id) {
+      try {
+        const regionModule = req.scope.resolve(Modules.REGION);
+        const region = await regionModule.retrieveRegion(cart.region_id);
+        if (region?.currency_code) {
+          currencyCode = region.currency_code;
+        }
+      } catch {
+        // Fallback to default inr
+      }
     }
 
     const items = cart.items.map((item: any) => ({

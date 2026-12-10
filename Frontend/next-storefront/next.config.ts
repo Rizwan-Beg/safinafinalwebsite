@@ -17,8 +17,27 @@ const sharedSecurityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 
+const medusaUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL;
+let dynamicMedusaPattern: { protocol: "http" | "https"; hostname: string; port?: string; pathname: string } | null = null;
+if (medusaUrl) {
+  try {
+    const parsed = new URL(medusaUrl);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      dynamicMedusaPattern = {
+        protocol: parsed.protocol.replace(":", "") as "http" | "https",
+        hostname: parsed.hostname,
+        ...(parsed.port ? { port: parsed.port } : {}),
+        pathname: "/**",
+      };
+    }
+  } catch {
+    // Ignore malformed URL
+  }
+}
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["192.168.1.45", "192.168.1.100", "localhost", "127.0.0.1"],
+  ...(process.env.NEXT_STANDALONE === "true" ? { output: "standalone" as const } : {}),
+  allowedDevOrigins: ["localhost", "127.0.0.1"],
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -28,12 +47,7 @@ const nextConfig: NextConfig = {
         port: '9000',
         pathname: '/**',
       },
-      {
-        protocol: 'http',
-        hostname: '192.168.1.100',
-        port: '9000',
-        pathname: '/**',
-      },
+      ...(dynamicMedusaPattern ? [dynamicMedusaPattern] : []),
       {
         protocol: 'https',
         hostname: 'placehold.co',

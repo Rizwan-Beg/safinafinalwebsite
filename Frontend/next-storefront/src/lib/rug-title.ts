@@ -3,7 +3,7 @@
  * (e.g., "Hand Knotted Wool Persian Rug – Green Floral Medallion Oriental Area Carpet"
  *  -> luxuryTitle: "Green Floral Medallion", subtitle: full title).
  */
-export function formatLuxuryRugTitle(rawTitle = "", metadata: Record<string, any> = {}) {
+export function formatLuxuryRugTitle(rawTitle = "", metadata: Record<string, unknown> = {}) {
   if (metadata?.display_name && typeof metadata.display_name === "string") {
     const custom = metadata.display_name.trim();
     return {

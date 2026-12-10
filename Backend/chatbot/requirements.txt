@@ -1,7 +1,6 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch
 python-dotenv
-streamlit
 
 # web app framework
 fastapi
@@ -20,12 +19,14 @@ langchain-huggingface
 
 # Vector store
 chromadb
+langchain-chroma
 
-# Embeddings (local & free)
+# Embeddings & Multimodal Vision
 sentence-transformers
 huggingface-hub
+pillow
+numpy
+google-genai
 
 # Document loading
 pypdf
-unstructured
-markdown

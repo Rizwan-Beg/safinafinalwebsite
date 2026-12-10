@@ -69,8 +69,7 @@ export const CartProvider = ({ children }) => {
     }
 
     let regionId =
-      (typeof window !== "undefined" ? sessionStorage.getItem("medusa_default_region_id") : null) ||
-      "reg_01KRQKQ7G3BFCGV3NT7HT91ZJA";
+      typeof window !== "undefined" ? sessionStorage.getItem("medusa_default_region_id") : null;
     if (!regionId) {
       try {
         const regRes = await fetch(`${baseUrl}/store/regions`, {
@@ -149,6 +148,7 @@ export const CartProvider = ({ children }) => {
               customer_id: user.id,
               email: user.email,
             }),
+            signal: AbortSignal.timeout(25000),
           });
 
           if (response.ok && !cancelled) {
@@ -207,6 +207,7 @@ export const CartProvider = ({ children }) => {
           variant_id: variantId,
           quantity: quantityToAdd,
         }),
+        signal: AbortSignal.timeout(25000),
       });
 
       const result = await response.json().catch(() => ({}));
@@ -249,6 +250,7 @@ export const CartProvider = ({ children }) => {
         method: "POST",
         headers: getHeaders(true),
         body: JSON.stringify({ quantity: newQuantity }),
+        signal: AbortSignal.timeout(25000),
       });
 
       if (!response.ok) throw new Error("Failed to update quantity.");
@@ -268,6 +270,7 @@ export const CartProvider = ({ children }) => {
       const response = await fetch(`${baseUrl}/store/carts/${cart.id}/line-items/${lineItemId}`, {
         method: "DELETE",
         headers: getHeaders(false),
+        signal: AbortSignal.timeout(25000),
       });
 
       if (!response.ok) throw new Error("Failed to remove item.");
@@ -288,6 +291,7 @@ export const CartProvider = ({ children }) => {
       method: "POST",
       headers: getHeaders(true),
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25000),
     });
     if (!response.ok) {
       throw new Error("Failed to update cart");
@@ -316,7 +320,10 @@ export const CartProvider = ({ children }) => {
 
   const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const subtotal = cartItems.reduce((acc, item) => acc + item.unit_price * item.quantity, 0);
-  const taxTotal = Math.round(subtotal * 0.05);
+  const taxTotal =
+    typeof cart?.tax_total === "number" && cart.tax_total > 0
+      ? cart.tax_total
+      : Math.round(subtotal * 0.05);
   const total = subtotal + taxTotal;
 
   return (

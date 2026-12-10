@@ -65,7 +65,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       },
     });
 
-    res.json({ order_id: order.id, amount: finalAmountInPaise, key_id });
+    res.json({ order_id: order.id, amount: finalAmountInPaise, currency: "INR", key_id });
   } catch (err: any) {
     console.error("Razorpay order creation failed:", err?.message || err);
     res.status(500).json({ error: "Failed to initialize payment order" });

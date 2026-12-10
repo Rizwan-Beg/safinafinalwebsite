@@ -11,7 +11,10 @@ interface CacheEntry {
 interface GlobalStoreCache {
   entries: Map<string, CacheEntry>;
   inFlight: Map<string, Promise<unknown[]>>;
+  defaultRegionId?: { id: string; ts: number };
 }
+
+const REGION_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const g = globalThis as unknown as { __safinaProductsApiCache?: GlobalStoreCache };
 if (!g.__safinaProductsApiCache) {
@@ -22,19 +25,53 @@ if (!g.__safinaProductsApiCache) {
 }
 const storeCache = g.__safinaProductsApiCache;
 
-async function fetchFromMedusa(regionId: string): Promise<unknown[]> {
-  const existing = storeCache.inFlight.get(regionId);
-  if (existing) return existing;
-
-  const medusaBase =
+function getMedusaConfig() {
+  const medusaBase = (
     process.env.MEDUSA_BACKEND_URL ||
     process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
-    "http://127.0.0.1:9000";
+    "http://127.0.0.1:9000"
+  ).replace(/\/$/, "");
   const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "";
+  return { medusaBase, publishableKey };
+}
 
-  const url = `${medusaBase.replace(/\/$/, "")}/store/products?limit=500&fields=${encodeURIComponent(
+async function resolveDefaultRegionId(): Promise<string> {
+  const cached = storeCache.defaultRegionId;
+  if (cached && Date.now() - cached.ts < REGION_CACHE_TTL_MS) {
+    return cached.id;
+  }
+
+  const { medusaBase, publishableKey } = getMedusaConfig();
+  try {
+    const res = await fetch(`${medusaBase}/store/regions`, {
+      headers: { "x-publishable-api-key": publishableKey },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const firstId = Array.isArray(data?.regions) ? data.regions[0]?.id : undefined;
+      if (typeof firstId === "string" && firstId) {
+        storeCache.defaultRegionId = { id: firstId, ts: Date.now() };
+        return firstId;
+      }
+    }
+  } catch {
+    // Fall back to cached or empty region_id
+  }
+  return cached?.id || "";
+}
+
+async function fetchFromMedusa(regionId: string): Promise<unknown[]> {
+  const cacheKey = regionId || "__default__";
+  const existing = storeCache.inFlight.get(cacheKey);
+  if (existing) return existing;
+
+  const { medusaBase, publishableKey } = getMedusaConfig();
+  const regionQuery = regionId ? `&region_id=${encodeURIComponent(regionId)}` : "";
+  const url = `${medusaBase}/store/products?limit=500&fields=${encodeURIComponent(
     "*variants.calculated_price,*variants.prices,+variants.inventory_quantity,+variants.manage_inventory,+metadata"
-  )}&region_id=${encodeURIComponent(regionId)}`;
+  )}${regionQuery}`;
 
   const promise = (async () => {
     try {
@@ -51,22 +88,23 @@ async function fetchFromMedusa(regionId: string): Promise<unknown[]> {
       const data = await res.json();
       const products = Array.isArray(data?.products) ? data.products : [];
       if (products.length > 0) {
-        storeCache.entries.set(regionId, { products, ts: Date.now() });
+        storeCache.entries.set(cacheKey, { products, ts: Date.now() });
       }
       return products;
     } finally {
-      storeCache.inFlight.delete(regionId);
+      storeCache.inFlight.delete(cacheKey);
     }
   })();
 
-  storeCache.inFlight.set(regionId, promise);
+  storeCache.inFlight.set(cacheKey, promise);
   return promise;
 }
 
 export async function GET(req: NextRequest) {
   const regionId =
-    req.nextUrl.searchParams.get("region_id") || "reg_01KRQKQ7G3BFCGV3NT7HT91ZJA";
-  const cached = storeCache.entries.get(regionId);
+    req.nextUrl.searchParams.get("region_id") || (await resolveDefaultRegionId());
+  const cacheKey = regionId || "__default__";
+  const cached = storeCache.entries.get(cacheKey);
   const age = cached ? Date.now() - cached.ts : Infinity;
 
   if (cached && age < FRESH_TTL_MS) {

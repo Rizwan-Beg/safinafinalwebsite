@@ -52,7 +52,7 @@ const ForgotPasswordModal = ({ isOpen, onClose, onSendLink }) => {
           <p className="font-body text-[10px] uppercase tracking-[0.5em] text-shibumi-maroon mb-4">Account Recovery</p>
           <h3 className="font-display text-3xl text-shibumi-black mb-2">Reset Password</h3>
           <p className="font-body text-sm text-shibumi-dark-gray/60 mb-8 leading-relaxed">
-            Enter your email and we'll send you a link to restore access.
+            Enter your email and we&apos;ll send you a link to restore access.
           </p>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>

@@ -50,8 +50,8 @@ function OrderConfirmedContent() {
 
       setSubmitted(true);
       toast.success("Thank you for sharing your experience!");
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to submit feedback. Please try again.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to submit feedback. Please try again.");
     } finally {
       setSubmitting(false);
     }

@@ -1180,15 +1180,19 @@ export default function FloorRugCanvas({
     };
   };
 
+  const schedulePhysicsDrawRef = useRef<() => void>(() => {});
   const schedulePhysicsDraw = useCallback(() => {
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     animFrameRef.current = requestAnimationFrame(() => {
       draw();
       if (rug3DRendererRef.current && !rug3DRendererRef.current.fringePhysics.isSleeping) {
-        schedulePhysicsDraw();
+        schedulePhysicsDrawRef.current();
       }
     });
   }, [draw]);
+  useEffect(() => {
+    schedulePhysicsDrawRef.current = schedulePhysicsDraw;
+  }, [schedulePhysicsDraw]);
 
   const onPointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;

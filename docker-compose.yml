@@ -43,10 +43,15 @@ services:
     environment:
       PORT: 8001
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
-      CORS_ORIGINS: ${CHATBOT_CORS_ORIGINS:-*}
+      CORS_ORIGINS: ${CHATBOT_CORS_ORIGINS:-http://localhost:3000,http://localhost:9000}
+      CHROMA_DIR: /app/vectordb
+      MEDUSA_BACKEND_URL: http://medusa:9000
+      MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
+      VISUALIZER_API_URL: http://visualizer:8000
     volumes:
-      - chatbot_chroma:/app/chroma_db
+      - chatbot_chroma:/app/vectordb
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
       interval: 10s
@@ -65,6 +70,8 @@ services:
     environment:
       PORT: 8000
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      FRONTEND_URL: ${NEXT_PUBLIC_BASE_URL:-http://localhost:3000}
+      CORS_ORIGINS: ${STORE_CORS:-http://localhost:3000}
     volumes:
       - visualizer_images:/app/generated_images
     healthcheck:
@@ -92,6 +99,7 @@ services:
       STORE_CORS: ${STORE_CORS:-http://localhost:3000}
       ADMIN_CORS: ${ADMIN_CORS:-http://localhost:9000,http://localhost:7001}
       AUTH_CORS: ${AUTH_CORS:-http://localhost:3000,http://localhost:9000}
+      STOREFRONT_URL: ${NEXT_PUBLIC_BASE_URL:-http://localhost:3000}
       CHATBOT_URL: http://chatbot:8001
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
@@ -123,6 +131,7 @@ services:
         NEXT_PUBLIC_MEDUSA_BACKEND_URL: ${NEXT_PUBLIC_MEDUSA_BACKEND_URL:-http://localhost:9000}
         NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
         NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-http://localhost:3000}
+        VISDECK_ORIGINS: ${VISDECK_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     container_name: safina-storefront
     restart: unless-stopped
     ports:

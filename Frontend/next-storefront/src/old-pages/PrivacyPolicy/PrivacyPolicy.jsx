@@ -277,7 +277,7 @@ const PrivacyPolicy = () => {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">10. Children's Privacy</h2>
+              <h2 className="text-2xl font-semibold text-gray-800 mb-4">10. Children&apos;s Privacy</h2>
               <p className="text-gray-700 leading-relaxed mb-4">
                 Our services are not intended for children under 13 years of age. We do not knowingly 
                 collect personal information from children under 13. If we become aware that we have 
@@ -308,7 +308,7 @@ const PrivacyPolicy = () => {
                 <li>Posting the updated policy on our website</li>
                 <li>Sending email notifications to registered users</li>
                 <li>Displaying prominent notices on our website</li>
-                <li>Updating the "Last Updated" date at the top of this policy</li>
+                <li>Updating the &ldquo;Last Updated&rdquo; date at the top of this policy</li>
               </ul>
             </section>
 

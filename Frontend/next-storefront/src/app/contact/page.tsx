@@ -74,8 +74,8 @@ export default function ContactPage() {
         message: "",
       });
       toast.success("Your enquiry has been sent to our concierge.");
-    } catch (err: any) {
-      toast.error(err?.message || "Unable to send message right now.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Unable to send message right now.");
     } finally {
       setSubmitting(false);
     }

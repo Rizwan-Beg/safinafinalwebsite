@@ -221,8 +221,8 @@ export function parseAuthoritativeDimensions(
     // Check for feet (e.g. 8x10 ft, 6 x 9 ft, 8' x 10', 8x10)
     const ftMatch = raw.match(/(\d+(?:\.\d+)?)(?:'|\s*ft|\s*feet)?\s*[xX×*]\s*(\d+(?:\.\d+)?)(?:'|\s*ft|\s*feet)?/i);
     if (ftMatch) {
-      let wFt = parseFloat(ftMatch[1]);
-      let lFt = parseFloat(ftMatch[2]);
+      const wFt = parseFloat(ftMatch[1]);
+      const lFt = parseFloat(ftMatch[2]);
       // If values look like cm entered without units (e.g. 200x300)
       if (wFt > 30 || lFt > 30) {
         const widthM = wFt / 100.0;

@@ -1,0 +1,326 @@
+{
+  "catalog": [
+    {
+      "id": "prod_navy_medallion_8x10",
+      "handle": "intricate-navy-medallion-oriental-rug",
+      "title": "Intricate Navy Medallion Oriental Rug",
+      "description": "Hand-knotted Persian-style wool and silk rug featuring a deep navy blue field, ivory spandrels, and antique gold accents. Ideal for walnut furniture, beige sofas, and marble floors.",
+      "material": "Hand-Knotted Wool & Silk",
+      "technique": "Hand-Knotted",
+      "shape": "Rectangle",
+      "pattern": "Medallion / Traditional",
+      "style": "Traditional",
+      "colors": ["Navy", "Ivory", "Gold"],
+      "rooms": ["Living Room", "Dining Room", "Study"],
+      "size": "8x10 ft",
+      "width_ft": 8,
+      "length_ft": 10,
+      "price_inr": 68500,
+      "in_stock": true,
+      "inventory_quantity": 3,
+      "thumbnail": "/images/processed_rugs/rug-navy-medallion-oriental/original.jpg"
+    },
+    {
+      "id": "prod_persian_ruby_navy_8x10",
+      "handle": "ornate-persian-ruby-navy-medallion",
+      "title": "Ornate Persian Ruby & Navy Medallion Rug",
+      "description": "Heirloom Mughal-inspired hand-knotted wool and silk masterpiece in rich crimson ruby, midnight navy, and warm amber. Adds regal warmth to formal living rooms.",
+      "material": "Hand-Knotted Wool & Silk",
+      "technique": "Hand-Knotted",
+      "shape": "Rectangle",
+      "pattern": "Medallion / Floral",
+      "style": "Traditional",
+      "colors": ["Ruby", "Red", "Navy", "Gold"],
+      "rooms": ["Living Room", "Dining Room"],
+      "size": "8x10 ft",
+      "width_ft": 8,
+      "length_ft": 10,
+      "price_inr": 78000,
+      "in_stock": true,
+      "inventory_quantity": 2,
+      "thumbnail": "/images/processed_rugs/rug-persian-ruby-navy-medallion/original.jpg"
+    },
+    {
+      "id": "prod_emerald_persian_8x10",
+      "handle": "ornate-emerald-persian-rug",
+      "title": "Ornate Emerald Persian Heritage Rug",
+      "description": "Lustrous emerald green and champagne ivory hand-knotted wool-silk carpet with fine botanical borders. Brings opulent contrast to beige upholstery and marble flooring.",
+      "material": "Wool & Silk Blend",
+      "technique": "Hand-Knotted",
+      "shape": "Rectangle",
+      "pattern": "Floral / Oriental",
+      "style": "Traditional",
+      "colors": ["Emerald", "Green", "Ivory", "Gold"],
+      "rooms": ["Living Room", "Bedroom"],
+      "size": "8x10 ft",
+      "width_ft": 8,
+      "length_ft": 10,
+      "price_inr": 74500,
+      "in_stock": true,
+      "inventory_quantity": 2,
+      "thumbnail": "/images/processed_rugs/rug-ornate-emerald-persian/original.jpg"
+    },
+    {
+      "id": "prod_pastel_ottoman_6x9",
+      "handle": "ornate-pastel-ottoman-floral-rug",
+      "title": "Ornate Pastel Ottoman Floral Rug",
+      "description": "Soft sage, dusty rose, and warm ivory combed wool & silk rug with subtle Ottoman floral motifs. Brightens dark wood or espresso floors and visually opens compact rooms.",
+      "material": "Fine Combed Wool & Silk",
+      "technique": "Hand-Knotted",
+      "shape": "Rectangle",
+      "pattern": "Floral / Transitional",
+      "style": "Transitional",
+      "colors": ["Ivory", "Sage", "Cream", "Blush"],
+      "rooms": ["Living Room", "Bedroom"],
+      "size": "6x9 ft",
+      "width_ft": 6,
+      "length_ft": 9,
+      "price_inr": 48500,
+      "in_stock": true,
+      "inventory_quantity": 4,
+      "thumbnail": "/images/processed_rugs/rug-ornate-pastel-ottoman-floral/original.jpg"
+    },
+    {
+      "id": "prod_moroccan_berber_6x9",
+      "handle": "moroccan-berber-diamond-medallion",
+      "title": "Moroccan Berber Diamond Ivory Rug",
+      "description": "Plush hand-loomed Moroccan wool rug in creamy ivory with subtle charcoal diamond trellis. Contrasts effortlessly with dark hardwood flooring and makes rooms feel airier and larger.",
+      "material": "Hand-Loomed Moroccan Wool",
+      "technique": "Hand-Loomed",
+      "shape": "Rectangle",
+      "pattern": "Geometric / Diamond",
+      "style": "Modern",
+      "colors": ["Ivory", "Cream", "Charcoal"],
+      "rooms": ["Living Room", "Bedroom"],
+      "size": "6x9 ft",
+      "width_ft": 6,
+      "length_ft": 9,
+      "price_inr": 39500,
+      "in_stock": true,
+      "inventory_quantity": 5,
+      "thumbnail": "/images/processed_rugs/rug-moroccan-berber-diamond/original.jpg"
+    },
+    {
+      "id": "prod_terracotta_tribal_4x6",
+      "handle": "terracotta-tribal-wool-rug-4x6",
+      "title": "Terracotta Tribal Wool Rug 4x6",
+      "description": "Hand-knotted geometric tribal wool rug in warm terracotta rust, sand, and indigo accents. Compact size for studies, reading corners, or layering.",
+      "material": "Natural Wool",
+      "technique": "Hand-Knotted",
+      "shape": "Rectangle",
+      "pattern": "Geometric / Tribal",
+      "style": "Tribal",
+      "colors": ["Terracotta", "Rust", "Red", "Sand"],
+      "rooms": ["Study", "Bedroom", "Entryway"],
+      "size": "4x6 ft",
+      "width_ft": 4,
+      "length_ft": 6,
+      "price_inr": 24500,
+      "in_stock": true,
+      "inventory_quantity": 6,
+      "thumbnail": "/images/processed_rugs/rug-geometric-rust-blue-diamond/original.jpg"
+    },
+    {
+      "id": "prod_midcentury_geo_6x8",
+      "handle": "modern-midcentury-geometric-rug",
+      "title": "Modern Mid-Century Geometric Wool Rug",
+      "description": "Loop and cut wool architectural rug in warm camel, walnut brown, and slate grey. Bridges modern interiors with walnut mid-century furniture.",
+      "material": "Hand-Tufted Loop & Cut Wool",
+      "technique": "Hand-Tufted",
+      "shape": "Rectangle",
+      "pattern": "Geometric / Minimal",
+      "style": "Modern",
+      "colors": ["Camel", "Taupe", "Slate", "Ivory"],
+      "rooms": ["Living Room", "Office", "Dining Room"],
+      "size": "6x8 ft",
+      "width_ft": 6,
+      "length_ft": 8,
+      "price_inr": 42000,
+      "in_stock": true,
+      "inventory_quantity": 4,
+      "thumbnail": "/images/processed_rugs/rug-modern-midcentury-geometric/original.jpg"
+    },
+    {
+      "id": "prod_afghan_blue_9x12",
+      "handle": "ornate-afghan-blue-medallion-9x12",
+      "title": "Ornate Afghan Sapphire Medallion Rug 9x12",
+      "description": "Large-scale hand-knotted Ghazni wool rug in sapphire blue, slate, and bone. Designed for spacious modern-traditional living rooms and expansive marble floors.",
+      "material": "Hand-Knotted Ghazni Wool",
+      "technique": "Hand-Knotted",
+      "shape": "Rectangle",
+      "pattern": "Medallion / Traditional",
+      "style": "Traditional",
+      "colors": ["Blue", "Sapphire", "Slate", "Ivory"],
+      "rooms": ["Living Room", "Dining Room"],
+      "size": "9x12 ft",
+      "width_ft": 9,
+      "length_ft": 12,
+      "price_inr": 89000,
+      "in_stock": true,
+      "inventory_quantity": 1,
+      "thumbnail": "/images/processed_rugs/rug-afghan-blue-medallion/original.jpg"
+    },
+    {
+      "id": "prod_sold_out_silk",
+      "handle": "sold-out-kashmir-silk",
+      "title": "Kashmir Pure Silk Archive Piece",
+      "description": "Sold out archive pure silk carpet in ivory and gold.",
+      "material": "Pure Silk",
+      "technique": "Hand-Knotted",
+      "shape": "Rectangle",
+      "pattern": "Floral",
+      "style": "Traditional",
+      "colors": ["Ivory", "Gold"],
+      "rooms": ["Living Room"],
+      "size": "8x10 ft",
+      "width_ft": 8,
+      "length_ft": 10,
+      "price_inr": 195000,
+      "in_stock": false,
+      "inventory_quantity": 0,
+      "thumbnail": "/images/processed_rugs/rug-embroidered-cranes-blossoms/original.jpg"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "brand_history_care",
+      "category": "brand_rag",
+      "query": "Tell me about Safina Carpets heritage since 1970 and how to clean a hand-knotted wool rug.",
+      "expected_tools": ["retrieve_brand_knowledge"],
+      "forbidden_tools": ["search_catalog_and_rank"],
+      "expect_recommendations": false,
+      "expected_keywords": ["1970", "vacuum"]
+    },
+    {
+      "id": "walnut_furniture",
+      "category": "discovery",
+      "query": "Show me rugs that would complement walnut furniture.",
+      "expected_tools": ["search_catalog_and_rank"],
+      "expect_recommendations": true,
+      "expected_top_ids": ["prod_navy_medallion_8x10", "prod_midcentury_geo_6x8"]
+    },
+    {
+      "id": "beige_sofa_marble",
+      "category": "discovery",
+      "query": "Find a rug for a beige sofa and marble flooring.",
+      "expected_tools": ["search_catalog_and_rank"],
+      "expect_recommendations": true,
+      "expected_top_ids": ["prod_navy_medallion_8x10", "prod_emerald_persian_8x10", "prod_persian_ruby_navy_8x10"]
+    },
+    {
+      "id": "traditional_modern_interior",
+      "category": "discovery",
+      "query": "Show me traditional rugs that work well with modern interiors.",
+      "expected_tools": ["search_catalog_and_rank"],
+      "expect_recommendations": true,
+      "expected_top_ids": ["prod_navy_medallion_8x10", "prod_pastel_ottoman_6x9", "prod_afghan_blue_9x12"]
+    },
+    {
+      "id": "wool_under_budget",
+      "category": "budget_discovery",
+      "query": "Show premium wool rugs under ₹50,000.",
+      "expected_tools": ["search_catalog_and_rank"],
+      "expect_recommendations": true,
+      "max_price_inr": 50000,
+      "expected_top_ids": ["prod_pastel_ottoman_6x9", "prod_moroccan_berber_6x9", "prod_midcentury_geo_6x8", "prod_terracotta_tribal_4x6"]
+    },
+    {
+      "id": "make_room_bigger",
+      "category": "design_reasoning",
+      "query": "Which rug would make my small room look bigger?",
+      "expected_tools": ["search_catalog_and_rank"],
+      "expect_recommendations": true,
+      "expected_top_ids": ["prod_moroccan_berber_6x9", "prod_pastel_ottoman_6x9"]
+    },
+    {
+      "id": "contrast_dark_flooring",
+      "category": "design_reasoning",
+      "query": "Recommend rugs that contrast with my dark hardwood flooring.",
+      "expected_tools": ["search_catalog_and_rank"],
+      "expect_recommendations": true,
+      "expected_top_ids": ["prod_moroccan_berber_6x9", "prod_pastel_ottoman_6x9"]
+    },
+    {
+      "id": "proactive_clarify",
+      "category": "proactive",
+      "query": "I am looking for a rug.",
+      "expected_tools": [],
+      "expect_clarification": true
+    },
+    {
+      "id": "multi_turn_refinement",
+      "category": "personalisation",
+      "turns": [
+        {
+          "query": "I like traditional designs for my living room.",
+          "expected_tools": ["search_catalog_and_rank"],
+          "expect_recommendations": true
+        },
+        {
+          "query": "Something more premium in wool and silk.",
+          "expected_tools": ["search_catalog_and_rank"],
+          "expect_recommendations": true,
+          "expected_top_ids": ["prod_persian_ruby_navy_8x10", "prod_emerald_persian_8x10", "prod_navy_medallion_8x10"]
+        },
+        {
+          "query": "I don't like red or ruby colours, show cooler blue or green tones.",
+          "expected_tools": ["search_catalog_and_rank"],
+          "expect_recommendations": true,
+          "excluded_ids": ["prod_persian_ruby_navy_8x10"],
+          "expected_top_ids": ["prod_navy_medallion_8x10", "prod_emerald_persian_8x10", "prod_afghan_blue_9x12"]
+        }
+      ]
+    },
+    {
+      "id": "product_comparison",
+      "category": "comparison",
+      "turns": [
+        {
+          "query": "Show me traditional wool and silk rugs for a living room.",
+          "expected_tools": ["search_catalog_and_rank"]
+        },
+        {
+          "query": "Compare the top two rugs and tell me which fits marble floors better.",
+          "expected_tools": ["compare_rugs"],
+          "expect_comparison": true
+        }
+      ]
+    },
+    {
+      "id": "multimodal_room_and_followup",
+      "category": "multimodal_room",
+      "turns": [
+        {
+          "query": "Which rug would make this room look more luxurious?",
+          "synthetic_image": "warm_beige_walnut_room",
+          "expected_tools": ["analyze_room_or_rug_image", "search_catalog_and_rank"],
+          "expect_room_analysis": true,
+          "expect_recommendations": true
+        },
+        {
+          "query": "What about a slightly smaller 6x9 option for that same room?",
+          "expected_tools": ["search_catalog_and_rank"],
+          "expect_room_analysis": true,
+          "expect_recommendations": true,
+          "expected_top_ids": ["prod_pastel_ottoman_6x9", "prod_moroccan_berber_6x9"]
+        }
+      ]
+    },
+    {
+      "id": "multimodal_similar_rug",
+      "category": "visual_similarity",
+      "query": "Find something similar to this uploaded rug photograph.",
+      "synthetic_image": "navy_gold_rug",
+      "expected_tools": ["analyze_room_or_rug_image", "search_catalog_and_rank"],
+      "expect_recommendations": true,
+      "expected_top_ids": ["prod_navy_medallion_8x10", "prod_afghan_blue_9x12"]
+    },
+    {
+      "id": "enquiry_handoff",
+      "category": "handoff",
+      "query": "I want to customise the dimensions and colours and book a private consultation.",
+      "expected_tools": ["initiate_enquiry_or_handoff"],
+      "expect_handoff_action": true
+    }
+  ]
+}

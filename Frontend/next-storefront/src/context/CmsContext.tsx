@@ -2,10 +2,18 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 
+interface CmsEntry {
+  title?: string;
+  body?: string;
+  lastUpdated?: string;
+  topics?: string[];
+  [key: string]: unknown;
+}
+
 interface CmsState {
-  homepage: Record<string, any>;
-  navigation: Record<string, any>;
-  page: Record<string, any>;
+  homepage: Record<string, CmsEntry>;
+  navigation: Record<string, CmsEntry>;
+  page: Record<string, CmsEntry>;
   loaded: boolean;
 }
 

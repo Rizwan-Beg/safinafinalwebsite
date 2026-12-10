@@ -14,6 +14,15 @@ export default async function customerCreatedHandler({
   const brevoApiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL || "info@safinacarpets.com";
   const senderName = process.env.BREVO_SENDER_NAME || "Safina Carpets";
+  const storefrontUrl = (
+    process.env.STOREFRONT_URL ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    "http://localhost:3000"
+  ).replace(/\/$/, "");
+  const safeFirstName = String(customer.first_name || "Valued Customer")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 
   if (!brevoApiKey || brevoApiKey === "ENTER_YOUR_KEY_HERE") {
     logger.warn("⚠️ Brevo API key not configured. Skipping welcome email.");
@@ -26,7 +35,7 @@ export default async function customerCreatedHandler({
       <p style="text-align: center; font-style: italic;">Heritage Masterpieces</p>
       <hr style="border: 0; border-top: 1px solid #8b6d4b; margin: 30px 0;">
       <h2 style="text-align: center;">Welcome to Safina Carpets</h2>
-      <p>Dear ${customer.first_name || "Valued Customer"},</p>
+      <p>Dear ${safeFirstName},</p>
       <p>Welcome to the world of Safina Carpets! We are delighted to have you as part of our community of heritage and luxury carpet enthusiasts.</p>
       
       <p>At Safina, every carpet tells a story of tradition, craftsmanship, and timeless elegance. As a registered member, you can now:</p>
@@ -39,7 +48,7 @@ export default async function customerCreatedHandler({
       <div style="background-color: #f9f6f2; padding: 25px; border-radius: 4px; border-left: 4px solid #8b6d4b; margin: 30px 0; text-align: center;">
         <h3 style="margin-top: 0; color: #8b6d4b;">Explore Our Collection</h3>
         <p>Discover the perfect piece for your space.</p>
-        <a href="http://localhost:3000/catalog" style="display: inline-block; background-color: #8b6d4b; color: white; padding: 12px 30px; text-decoration: none; text-transform: uppercase; letter-spacing: 2px; font-size: 14px; margin-top: 10px;">Shop Now</a>
+        <a href="${storefrontUrl}/catalog" style="display: inline-block; background-color: #8b6d4b; color: white; padding: 12px 30px; text-decoration: none; text-transform: uppercase; letter-spacing: 2px; font-size: 14px; margin-top: 10px;">Shop Now</a>
       </div>
 
       <p style="margin-top: 40px;">If you have any questions or need assistance with your selection, our team is here to help.</p>
