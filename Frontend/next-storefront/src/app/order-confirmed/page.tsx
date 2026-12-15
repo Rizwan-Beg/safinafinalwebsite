@@ -34,9 +34,10 @@ function OrderConfirmedContent() {
         },
         body: JSON.stringify({
           type: "contact",
-          name: user?.first_name
-            ? `${user.first_name} ${user.last_name || ""}`.trim()
-            : user?.email || "Verified Buyer",
+          name:
+            user?.firstName || user?.first_name
+              ? `${user.firstName || user.first_name} ${user.lastName || user.last_name || ""}`.trim()
+              : user?.email || "Verified Buyer",
           email: user?.email || "customer@safinacarpets.com",
           message: `[Order Feedback${orderNumber ? ` #${orderNumber}` : ""} — ${rating}/5 Stars] ${
             feedback.trim() || "Rated shopping experience."

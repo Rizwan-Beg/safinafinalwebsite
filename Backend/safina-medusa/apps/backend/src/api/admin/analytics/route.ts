@@ -81,6 +81,7 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
           "created_at",
           "customer_id",
           "total",
+          "metadata",
           "summary.*",
           "items.*",
         ],
@@ -115,12 +116,26 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   const currOrders = validOrders.filter((o: any) => inPeriod(o.created_at, start, end))
   const prevOrders = validOrders.filter((o: any) => inPeriod(o.created_at, prevStart, prevEnd))
 
+  const orderPriceDivisor = (o: any) => {
+    const meta = o?.metadata || {}
+    return meta.price_unit !== "inr_major" &&
+      (meta.source === "razorpay_custom_flow" || meta.source === "razorpay_webhook")
+      ? 100
+      : 1
+  }
+
   const calcOrderTotal = (o: any) => {
+    const metaPaidPaise = safeNum(o?.metadata?.paid_paise)
+    if (metaPaidPaise > 0) return Math.round(metaPaidPaise / 100)
+    const div = orderPriceDivisor(o)
     const summaryTotal = safeNum(o.summary?.current_order_total ?? o.summary?.original_order_total)
-    if (summaryTotal > 0) return summaryTotal
+    if (summaryTotal > 0) return Math.round(summaryTotal / div)
     const t = safeNum(o.total)
-    if (t > 0) return t
-    return (o.items || []).reduce((acc: number, it: any) => acc + safeNum(it.unit_price) * safeNum(it.quantity), 0)
+    if (t > 0) return Math.round(t / div)
+    return (o.items || []).reduce(
+      (acc: number, it: any) => acc + Math.round((safeNum(it.unit_price) * safeNum(it.quantity)) / div),
+      0
+    )
   }
 
   const currRevenue = currOrders.reduce((s: number, o: any) => s + calcOrderTotal(o), 0)
@@ -206,10 +221,11 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     currencySalesMap[curr].orders += 1
     currencySalesMap[curr].revenue += calcOrderTotal(o)
 
+    const div = orderPriceDivisor(o)
     ;(o.items || []).forEach((it: any) => {
       const pid = it.product_id || it.title || "unknown"
       const qty = safeNum(it.quantity) || 1
-      const rev = safeNum(it.unit_price) * qty
+      const rev = Math.round((safeNum(it.unit_price) * qty) / div)
       if (!productSalesMap[pid]) {
         productSalesMap[pid] = {
           product_id: pid,

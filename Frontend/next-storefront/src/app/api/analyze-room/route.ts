@@ -150,12 +150,39 @@ export async function POST(req: NextRequest) {
       );
     }
     const safeExt = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
-    const safeFilename = `room${safeExt}`;
 
     const fileBuffer = Buffer.from(await file.arrayBuffer());
     if (fileBuffer.length === 0) {
       return NextResponse.json({ error: "Room image buffer is empty" }, { status: 400 });
     }
+
+    // Verify actual image magic bytes (do not rely on spoofable or empty client file.type)
+    const isJpeg = fileBuffer.length >= 3 && fileBuffer[0] === 0xff && fileBuffer[1] === 0xd8 && fileBuffer[2] === 0xff;
+    const isPng =
+      fileBuffer.length >= 8 &&
+      fileBuffer[0] === 0x89 &&
+      fileBuffer[1] === 0x50 &&
+      fileBuffer[2] === 0x4e &&
+      fileBuffer[3] === 0x47 &&
+      fileBuffer[4] === 0x0d &&
+      fileBuffer[5] === 0x0a &&
+      fileBuffer[6] === 0x1a &&
+      fileBuffer[7] === 0x0a;
+    const isWebp =
+      fileBuffer.length >= 12 &&
+      fileBuffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      fileBuffer.subarray(8, 12).toString("ascii") === "WEBP";
+
+    if (!isJpeg && !isPng && !isWebp) {
+      return NextResponse.json(
+        { error: "Invalid image file. Only JPEG, PNG, and WebP images are supported." },
+        { status: 415 }
+      );
+    }
+
+    const detectedMime = isPng ? "image/png" : isWebp ? "image/webp" : "image/jpeg";
+    const detectedExt = isPng ? ".png" : isWebp ? ".webp" : ".jpg";
+    const verifiedFilename = `room${detectedExt}`;
 
     const inpaintExisting = formData.get("inpaint_existing_rug") === "true" ? "true" : "false";
     const configuredUrl = process.env.VISUALIZER_API_URL?.replace(/\/$/, "");
@@ -170,12 +197,14 @@ export async function POST(req: NextRequest) {
     for (const endpoint of candidateEndpoints) {
       try {
         const upstreamForm = new FormData();
-        const blob = new Blob([fileBuffer], { type: rawMime || "image/jpeg" });
-        upstreamForm.append("room_image", blob, safeFilename);
+        const blob = new Blob([fileBuffer], { type: detectedMime });
+        upstreamForm.append("room_image", blob, verifiedFilename);
         upstreamForm.append("inpaint_existing_rug", inpaintExisting);
 
+        const internalKey = process.env.INTERNAL_API_SECRET?.trim();
         const upstreamRes = await fetch(endpoint, {
           method: "POST",
+          headers: internalKey ? { "x-internal-api-key": internalKey } : undefined,
           body: upstreamForm,
           signal: AbortSignal.timeout(90000),
         });
@@ -192,7 +221,7 @@ export async function POST(req: NextRequest) {
 
     if (!analysis) {
       try {
-        analysis = await runLocalCliAnalysis(fileBuffer, safeExt);
+        analysis = await runLocalCliAnalysis(fileBuffer, detectedExt || safeExt);
       } catch (cliErr) {
         console.error("Local visualizer CLI runner failed:", cliErr);
       }

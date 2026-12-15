@@ -112,15 +112,18 @@ class SessionMemoryStore:
                 base_dir.mkdir(parents=True, exist_ok=True)
                 db_path = str(base_dir / "sessions.sqlite3")
             except OSError:
-                db_path = "/tmp/safina_chatbot_sessions.sqlite3"
+                db_path = str(Path(__file__).resolve().parent.parent / ".chatbot_sessions.sqlite3")
         self.db_path = db_path
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.db_path, check_same_thread=False)
+        conn = sqlite3.connect(self.db_path, check_same_thread=False, timeout=5.0)
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
 
     def _init_db(self) -> None:
         with _LOCK, self._connect() as conn:
+            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS chat_sessions (
@@ -136,6 +139,7 @@ class SessionMemoryStore:
         conn.execute("DELETE FROM chat_sessions WHERE expires_at < ?", (time.time(),))
 
     def get(self, session_id: str) -> Dict[str, Any]:
+        loaded: Optional[Dict[str, Any]] = None
         with _LOCK, self._connect() as conn:
             self._purge_expired(conn)
             row = conn.execute(
@@ -146,56 +150,60 @@ class SessionMemoryStore:
                 return _default_state(session_id)
             try:
                 loaded = json.loads(row[0])
-                base = _default_state(session_id)
-                base.update(loaded)
-                prefs = _default_preferences()
-                loaded_prefs = loaded.get("preferences") or {}
-                prefs.update(loaded_prefs)
-                # Hydrate canonical fields from older stored aliases if present
-                if not prefs["preferred_colours"] and loaded_prefs.get("preferred_colors"):
-                    prefs["preferred_colours"] = list(loaded_prefs["preferred_colors"])
-                if not prefs["excluded_colours"] and loaded_prefs.get("disliked_colors"):
-                    prefs["excluded_colours"] = list(loaded_prefs["disliked_colors"])
-                if not prefs["requested_size"] and loaded_prefs.get("preferred_size"):
-                    prefs["requested_size"] = loaded_prefs["preferred_size"]
-                if prefs["budget"] is None and loaded_prefs.get("budget_max_inr") is not None:
-                    prefs["budget"] = loaded_prefs["budget_max_inr"]
-                if not prefs["furniture_type"] and loaded_prefs.get("furniture"):
-                    prefs["furniture_type"] = list(loaded_prefs["furniture"])
-                base["preferences"] = _sync_preference_aliases(prefs)
-
-                if not base.get("previously_shown_product_ids") and base.get("last_recommended_ids"):
-                    base["previously_shown_product_ids"] = list(base["last_recommended_ids"])
-
-                ra = base.get("room_analysis")
-                if isinstance(ra, dict) and ra.get("mode") == "room" and "visual_observations" not in ra:
-                    inv_colors = get_inventory_profile().get("colors") or []
-                    inv_low = {c.lower(): c for c in inv_colors}
-                    if inv_colors:
-                        grounded = [inv_low[c.lower()] for c in (ra.get("recommended_colors") or []) if c.lower() in inv_low]
-                        ra["recommended_colors"] = grounded or inv_colors[:4]
-                        ra["contrast_advice"] = (
-                            f"Complementary in-stock tones for your space: {', '.join(ra['recommended_colors'][:4])}."
-                        )
-                    ra["visual_observations"] = {
-                        "source": "pixel_palette_analysis",
-                        "confidence": 0.72,
-                        "dominant_colors": ra.get("dominant_colors") or [],
-                        "floor_tone": ra.get("floor_tone") or "Neutral",
-                        "lighting": ra.get("lighting") or "balanced",
-                    }
-                    ra["ai_estimates"] = {
-                        "source": "ai_estimate",
-                        "estimated_size_suggestion": ra.get("recommended_size") or "8x10 ft",
-                        "is_calibrated_measurement": False,
-                    }
-                    ra["design_recommendations"] = {
-                        "recommended_colors": ra.get("recommended_colors") or [],
-                        "inventory_checked": True,
-                    }
-                return base
             except Exception:
                 return _default_state(session_id)
+
+        try:
+            base = _default_state(session_id)
+            base.update(loaded)
+            prefs = _default_preferences()
+            loaded_prefs = loaded.get("preferences") or {}
+            prefs.update(loaded_prefs)
+            # Hydrate canonical fields from older stored aliases if present
+            if not prefs["preferred_colours"] and loaded_prefs.get("preferred_colors"):
+                prefs["preferred_colours"] = list(loaded_prefs["preferred_colors"])
+            if not prefs["excluded_colours"] and loaded_prefs.get("disliked_colors"):
+                prefs["excluded_colours"] = list(loaded_prefs["disliked_colors"])
+            if not prefs["requested_size"] and loaded_prefs.get("preferred_size"):
+                prefs["requested_size"] = loaded_prefs["preferred_size"]
+            if prefs["budget"] is None and loaded_prefs.get("budget_max_inr") is not None:
+                prefs["budget"] = loaded_prefs["budget_max_inr"]
+            if not prefs["furniture_type"] and loaded_prefs.get("furniture"):
+                prefs["furniture_type"] = list(loaded_prefs["furniture"])
+            base["preferences"] = _sync_preference_aliases(prefs)
+
+            if not base.get("previously_shown_product_ids") and base.get("last_recommended_ids"):
+                base["previously_shown_product_ids"] = list(base["last_recommended_ids"])
+
+            ra = base.get("room_analysis")
+            if isinstance(ra, dict) and ra.get("mode") == "room" and "visual_observations" not in ra:
+                inv_colors = get_inventory_profile().get("colors") or []
+                inv_low = {c.lower(): c for c in inv_colors}
+                if inv_colors:
+                    grounded = [inv_low[c.lower()] for c in (ra.get("recommended_colors") or []) if c.lower() in inv_low]
+                    ra["recommended_colors"] = grounded or inv_colors[:4]
+                    ra["contrast_advice"] = (
+                        f"Complementary in-stock tones for your space: {', '.join(ra['recommended_colors'][:4])}."
+                    )
+                ra["visual_observations"] = {
+                    "source": "pixel_palette_analysis",
+                    "confidence": 0.72,
+                    "dominant_colors": ra.get("dominant_colors") or [],
+                    "floor_tone": ra.get("floor_tone") or "Neutral",
+                    "lighting": ra.get("lighting") or "balanced",
+                }
+                ra["ai_estimates"] = {
+                    "source": "ai_estimate",
+                    "estimated_size_suggestion": ra.get("recommended_size") or "8x10 ft",
+                    "is_calibrated_measurement": False,
+                }
+                ra["design_recommendations"] = {
+                    "recommended_colors": ra.get("recommended_colors") or [],
+                    "inventory_checked": True,
+                }
+            return base
+        except Exception:
+            return _default_state(session_id)
 
     def save(self, session_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
         now = time.time()
@@ -324,9 +332,19 @@ def extract_and_apply_turn_updates(
             prefs["excluded_materials"] = _remove_ci(prefs["excluded_materials"], m_title)
             _add_unique(prefs["preferred_materials"], m_title)
 
-    # 4. Requested size (customer explicit size; ignore generic size-advice questions like "what size?")
+    # 4. Room type & dimensions (detect room dimensions before rug size so "room is 12x15" isn't treated as rug size)
+    for rtype in ("living room", "bedroom", "dining room", "study", "office", "entryway"):
+        if re.search(rf"\b{re.escape(rtype)}\b", msg_low):
+            prefs["room_type"] = rtype.title()
+            break
+
+    dim_m = re.search(r"room\s*(?:is|size|measures?)?\s*(\d+(?:\.\d+)?)\s*(?:ft|feet|')?\s*(?:by|x|×)\s*(\d+(?:\.\d+)?)", msg_low)
+    if dim_m:
+        prefs["room_dimensions"] = f"{dim_m.group(1)}x{dim_m.group(2)} ft"
+
+    # 5. Requested rug size (customer explicit size; ignore generic size-advice questions and room dimensions)
     is_size_question = any(p in msg_low for p in ("what size", "which size", "best size", "size would be best", "sizes would be best"))
-    if not is_size_question:
+    if not is_size_question and not dim_m:
         sm = re.search(r"(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)", msg_low)
         if sm:
             chosen_size = f"{sm.group(1)}x{sm.group(2)} ft"
@@ -337,25 +355,15 @@ def extract_and_apply_turn_updates(
                 ra["recommended_size"] = chosen_size
                 ra["size_source"] = "customer"
 
-    # 5. Room type & dimensions
-    for rtype in ("living room", "bedroom", "dining room", "study", "office", "entryway"):
-        if rtype in msg_low:
-            prefs["room_type"] = rtype.title()
-            break
-
-    dim_m = re.search(r"room\s*(?:is|size|measures?)?\s*(\d+(?:\.\d+)?)\s*(?:ft|feet|')?\s*(?:by|x|×)\s*(\d+(?:\.\d+)?)", msg_low)
-    if dim_m:
-        prefs["room_dimensions"] = f"{dim_m.group(1)}x{dim_m.group(2)} ft"
-
-    # 6. Flooring & furniture (preserved across unrelated updates)
+    # 6. Flooring & furniture (word-boundary matched to avoid substring false positives like "bed" in "bedroom" or "tile" in "versatile")
     for fc in _FLOORING_CUES:
-        if fc in msg_low:
+        if re.search(rf"\b{re.escape(fc)}\b", msg_low):
             prefs["flooring"] = fc
             _add_unique(prefs["furniture_notes"], fc)
             break
 
     for furn in _FURNITURE_CUES:
-        if furn in msg_low:
+        if re.search(rf"\b{re.escape(furn)}\b", msg_low):
             _add_unique(prefs["furniture_type"], furn)
             _add_unique(prefs["furniture_notes"], furn)
 
@@ -363,13 +371,18 @@ def extract_and_apply_turn_updates(
         if cue in msg_low:
             _add_unique(prefs["furniture_notes"], cue)
 
-    # 7. Budget & premium bias
-    bm = re.search(r"(?:under|below|max|within|upto|up to|budget(?:\s+of)?)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*)(k?)", msg_low)
+    # 7. Budget & premium bias (require currency/k or realistic rupee amount >= 500, and never match dimensions like "under 10 feet")
+    bm = re.search(
+        r"(?:under|below|max|within|upto|up to|budget(?:\s+of)?)\s*(₹|rs\.?|inr)?\s*(\d[\d,]*)(k?)(?!\s*(?:ft|feet|foot|cm|m|inch|inches|x|×)\b)",
+        msg_low,
+    )
     if bm:
-        val = int(bm.group(1).replace(",", ""))
-        if bm.group(2) == "k":
+        has_currency_or_k = bool(bm.group(1) or bm.group(3))
+        val = int(bm.group(2).replace(",", ""))
+        if bm.group(3) == "k":
             val *= 1000
-        prefs["budget"] = val
+        if has_currency_or_k or val >= 500:
+            prefs["budget"] = val
 
     if any(k in msg_low for k in ("more premium", "more luxurious", "luxurious", "upgrade", "heirloom", "higher end")):
         prefs["premium_bias"] = True

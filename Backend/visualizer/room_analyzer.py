@@ -1,9 +1,13 @@
 import os
+import threading
 import uuid
 import cv2
 import torch
 import numpy as np
 from PIL import Image, ImageOps
+
+Image.MAX_IMAGE_PIXELS = 40_000_000
+_MODEL_LOCK = threading.Lock()
 from transformers import (
     OneFormerProcessor,
     OneFormerForUniversalSegmentation,
@@ -31,44 +35,47 @@ _SEGFORMER_MODEL = None
 
 def get_oneformer():
     global _ONEFORMER_PROCESSOR, _ONEFORMER_MODEL
-    if _ONEFORMER_PROCESSOR is None or _ONEFORMER_MODEL is None:
-        model_id = "shi-labs/oneformer_ade20k_swin_large"
-        print(f"[RoomIQ] Loading OneFormer Swin-Large from {model_id}...")
-        try:
-            _ONEFORMER_PROCESSOR = OneFormerProcessor.from_pretrained(model_id, local_files_only=True)
-            _ONEFORMER_MODEL = OneFormerForUniversalSegmentation.from_pretrained(model_id, local_files_only=True).to(CPU_DEVICE).eval()
-        except Exception:
-            _ONEFORMER_PROCESSOR = OneFormerProcessor.from_pretrained(model_id)
-            _ONEFORMER_MODEL = OneFormerForUniversalSegmentation.from_pretrained(model_id).to(CPU_DEVICE).eval()
-        print("[RoomIQ] OneFormer Swin-Large loaded successfully.")
-    return _ONEFORMER_PROCESSOR, _ONEFORMER_MODEL
+    with _MODEL_LOCK:
+        if _ONEFORMER_PROCESSOR is None or _ONEFORMER_MODEL is None:
+            model_id = "shi-labs/oneformer_ade20k_swin_large"
+            print(f"[RoomIQ] Loading OneFormer Swin-Large from {model_id}...")
+            try:
+                _ONEFORMER_PROCESSOR = OneFormerProcessor.from_pretrained(model_id, local_files_only=True)
+                _ONEFORMER_MODEL = OneFormerForUniversalSegmentation.from_pretrained(model_id, local_files_only=True).to(CPU_DEVICE).eval()
+            except Exception:
+                _ONEFORMER_PROCESSOR = OneFormerProcessor.from_pretrained(model_id)
+                _ONEFORMER_MODEL = OneFormerForUniversalSegmentation.from_pretrained(model_id).to(CPU_DEVICE).eval()
+            print("[RoomIQ] OneFormer Swin-Large loaded successfully.")
+        return _ONEFORMER_PROCESSOR, _ONEFORMER_MODEL
 
 def get_sam():
     global _SAM_PROCESSOR, _SAM_MODEL
-    if _SAM_PROCESSOR is None or _SAM_MODEL is None:
-        model_id = "facebook/sam-vit-base"
-        print(f"[RoomIQ] Loading SAM ViT-Base from {model_id}...")
-        try:
-            _SAM_PROCESSOR = SamProcessor.from_pretrained(model_id, local_files_only=True)
-            _SAM_MODEL = SamModel.from_pretrained(model_id, local_files_only=True).to(CPU_DEVICE).eval()
-        except Exception:
-            _SAM_PROCESSOR = SamProcessor.from_pretrained(model_id)
-            _SAM_MODEL = SamModel.from_pretrained(model_id).to(CPU_DEVICE).eval()
-        print("[RoomIQ] SAM ViT-Base loaded successfully.")
-    return _SAM_PROCESSOR, _SAM_MODEL
+    with _MODEL_LOCK:
+        if _SAM_PROCESSOR is None or _SAM_MODEL is None:
+            model_id = "facebook/sam-vit-base"
+            print(f"[RoomIQ] Loading SAM ViT-Base from {model_id}...")
+            try:
+                _SAM_PROCESSOR = SamProcessor.from_pretrained(model_id, local_files_only=True)
+                _SAM_MODEL = SamModel.from_pretrained(model_id, local_files_only=True).to(CPU_DEVICE).eval()
+            except Exception:
+                _SAM_PROCESSOR = SamProcessor.from_pretrained(model_id)
+                _SAM_MODEL = SamModel.from_pretrained(model_id).to(CPU_DEVICE).eval()
+            print("[RoomIQ] SAM ViT-Base loaded successfully.")
+        return _SAM_PROCESSOR, _SAM_MODEL
 
 def get_segformer_fallback():
     global _SEGFORMER_PROCESSOR, _SEGFORMER_MODEL
-    if _SEGFORMER_PROCESSOR is None or _SEGFORMER_MODEL is None:
-        model_id = "nvidia/segformer-b0-finetuned-ade-512-512"
-        print(f"[RoomIQ] Loading SegFormer B0 fallback from {model_id}...")
-        try:
-            _SEGFORMER_PROCESSOR = SegformerImageProcessor.from_pretrained(model_id, local_files_only=True)
-            _SEGFORMER_MODEL = SegformerForSemanticSegmentation.from_pretrained(model_id, local_files_only=True).to(CPU_DEVICE).eval()
-        except Exception:
-            _SEGFORMER_PROCESSOR = SegformerImageProcessor.from_pretrained(model_id)
-            _SEGFORMER_MODEL = SegformerForSemanticSegmentation.from_pretrained(model_id).to(CPU_DEVICE).eval()
-    return _SEGFORMER_PROCESSOR, _SEGFORMER_MODEL
+    with _MODEL_LOCK:
+        if _SEGFORMER_PROCESSOR is None or _SEGFORMER_MODEL is None:
+            model_id = "nvidia/segformer-b0-finetuned-ade-512-512"
+            print(f"[RoomIQ] Loading SegFormer B0 fallback from {model_id}...")
+            try:
+                _SEGFORMER_PROCESSOR = SegformerImageProcessor.from_pretrained(model_id, local_files_only=True)
+                _SEGFORMER_MODEL = SegformerForSemanticSegmentation.from_pretrained(model_id, local_files_only=True).to(CPU_DEVICE).eval()
+            except Exception:
+                _SEGFORMER_PROCESSOR = SegformerImageProcessor.from_pretrained(model_id)
+                _SEGFORMER_MODEL = SegformerForSemanticSegmentation.from_pretrained(model_id).to(CPU_DEVICE).eval()
+        return _SEGFORMER_PROCESSOR, _SEGFORMER_MODEL
 
 # Verified furniture names and interior objects in ADE20K vocabulary
 FURNITURE_LABEL_KEYWORDS = [
@@ -105,6 +112,9 @@ def analyze_room_image(
         pil_img = Image.open(str(image_bytes)).convert("RGB")
 
     pil_img = ImageOps.exif_transpose(pil_img)
+    # Downscale oversized photos to prevent OOM during OneFormer/SAM/OpenCV tensor allocation
+    if max(pil_img.size) > 1600:
+        pil_img.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
     orig_w, orig_h = pil_img.size
     img_cv = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
     total_pixels = orig_w * orig_h

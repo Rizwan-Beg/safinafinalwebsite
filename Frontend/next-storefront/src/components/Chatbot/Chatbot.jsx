@@ -119,11 +119,15 @@ export default function Chatbot() {
     if (typeof window !== "undefined") {
       const existing = window.sessionStorage.getItem("safina_chat_session");
       if (existing) return existing;
-      const created = "user-" + Math.random().toString(36).substring(2, 10);
+      const rand =
+        typeof window.crypto?.randomUUID === "function"
+          ? window.crypto.randomUUID()
+          : `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 12)}`;
+      const created = `user-${rand}`;
       window.sessionStorage.setItem("safina_chat_session", created);
       return created;
     }
-    return "user-" + Math.random().toString(36).substring(2, 10);
+    return `user-${Math.random().toString(36).substring(2, 12)}`;
   });
 
   // Restore structured bot messages & room context across page navigation/reloads
@@ -875,7 +879,12 @@ function Bubble({ msg, hasRoomContext, onRejectProduct, onCompare, onSwitchToAge
                 )}
 
                 <div style={S.prodActions}>
-                  <Link href={p.url || `/purchase/${p.id}`} style={S.prodPrimaryBtn}>View Rug</Link>
+                  <Link
+                    href={typeof p.url === "string" && p.url.startsWith("/") && !p.url.startsWith("//") ? p.url : `/purchase/${encodeURIComponent(p.id)}`}
+                    style={S.prodPrimaryBtn}
+                  >
+                    View Rug
+                  </Link>
                   <Link
                     href={
                       p.thumbnail
@@ -941,7 +950,11 @@ function Bubble({ msg, hasRoomContext, onRejectProduct, onCompare, onSwitchToAge
                 {act.label}
               </button>
             ) : (
-              <Link key={idx} href={act.href} style={S.prodPrimaryBtn}>
+              <Link
+                key={idx}
+                href={typeof act.href === "string" && act.href.startsWith("/") && !act.href.startsWith("//") ? act.href : "/catalog"}
+                style={S.prodPrimaryBtn}
+              >
                 {act.label}
               </Link>
             )

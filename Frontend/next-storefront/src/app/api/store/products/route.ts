@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 const FRESH_TTL_MS = 10 * 1000;
 const STALE_TTL_MS = 60 * 1000;
+const MAX_CACHE_REGIONS = 20;
+const VALID_REGION_ID_RE = /^reg_[a-zA-Z0-9]{10,48}$/;
 
 interface CacheEntry {
   products: unknown[];
@@ -88,6 +90,10 @@ async function fetchFromMedusa(regionId: string): Promise<unknown[]> {
       const data = await res.json();
       const products = Array.isArray(data?.products) ? data.products : [];
       if (products.length > 0) {
+        if (storeCache.entries.size >= MAX_CACHE_REGIONS && !storeCache.entries.has(cacheKey)) {
+          const oldestKey = storeCache.entries.keys().next().value;
+          if (oldestKey !== undefined) storeCache.entries.delete(oldestKey);
+        }
         storeCache.entries.set(cacheKey, { products, ts: Date.now() });
       }
       return products;
@@ -101,8 +107,11 @@ async function fetchFromMedusa(regionId: string): Promise<unknown[]> {
 }
 
 export async function GET(req: NextRequest) {
+  const rawRegionId = req.nextUrl.searchParams.get("region_id");
   const regionId =
-    req.nextUrl.searchParams.get("region_id") || (await resolveDefaultRegionId());
+    rawRegionId && VALID_REGION_ID_RE.test(rawRegionId)
+      ? rawRegionId
+      : await resolveDefaultRegionId();
   const cacheKey = regionId || "__default__";
   const cached = storeCache.entries.get(cacheKey);
   const age = cached ? Date.now() - cached.ts : Infinity;
@@ -129,12 +138,11 @@ export async function GET(req: NextRequest) {
       { products, cached: false },
       { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } }
     );
-  } catch (err: unknown) {
+  } catch {
     if (cached) {
       return NextResponse.json({ products: cached.products, cached: true, stale: true });
     }
-    const message = err instanceof Error ? err.message : "Failed to fetch products";
-    return NextResponse.json({ products: [], error: message }, { status: 502 });
+    return NextResponse.json({ products: [], error: "Catalog service unavailable" }, { status: 502 });
   }
 }
 

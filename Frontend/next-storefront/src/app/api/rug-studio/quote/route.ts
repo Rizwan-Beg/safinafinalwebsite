@@ -8,14 +8,51 @@ interface QuoteRequestBody {
     country?: string;
   };
   design?: {
+    fileName?: string;
+    variationId?: string;
+    variationName?: string;
     dimensions?: unknown;
-    [key: string]: unknown;
+    materialPreference?: string;
+    colorMappings?: unknown[];
   };
   notes?: string;
-  [key: string]: unknown;
+}
+
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX = 10;
+const quoteRateBuckets = new Map<string, number[]>();
+
+function isQuoteRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const cutoff = now - RATE_WINDOW_MS;
+  const recent = (quoteRateBuckets.get(ip) || []).filter((ts) => ts > cutoff);
+  if (recent.length >= RATE_MAX) {
+    quoteRateBuckets.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  quoteRateBuckets.set(ip, recent);
+  if (quoteRateBuckets.size > 1000) {
+    for (const [k, v] of quoteRateBuckets) {
+      if (v.every((ts) => ts <= cutoff)) quoteRateBuckets.delete(k);
+    }
+  }
+  return false;
 }
 
 export async function POST(request: NextRequest) {
+  const clientIp =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown";
+
+  if (isQuoteRateLimited(clientIp)) {
+    return NextResponse.json(
+      { submitted: false, message: "Too many quote requests. Please wait a few minutes." },
+      { status: 429 }
+    );
+  }
+
   let payload: QuoteRequestBody;
   try {
     payload = (await request.json()) as QuoteRequestBody;
@@ -48,7 +85,30 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const medusaUrl = (process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000").replace(/\/$/, "");
+  // Forward only allowlisted fields
+  const sanitizedPayload = {
+    customer: {
+      name: name.slice(0, 120),
+      email: email.slice(0, 160),
+      phone: typeof payload.customer?.phone === "string" ? payload.customer.phone.trim().slice(0, 32) : undefined,
+      country: typeof payload.customer?.country === "string" ? payload.customer.country.trim().slice(0, 80) : undefined,
+    },
+    design: {
+      fileName: typeof payload.design?.fileName === "string" ? payload.design.fileName.slice(0, 200) : undefined,
+      variationId: typeof payload.design?.variationId === "string" ? payload.design.variationId.slice(0, 64) : undefined,
+      variationName: typeof payload.design?.variationName === "string" ? payload.design.variationName.slice(0, 120) : "Custom Design",
+      dimensions: payload.design.dimensions,
+      materialPreference: typeof payload.design?.materialPreference === "string" ? payload.design.materialPreference.slice(0, 120) : undefined,
+      colorMappings: Array.isArray(payload.design?.colorMappings) ? payload.design.colorMappings.slice(0, 30) : [],
+    },
+    notes: typeof payload.notes === "string" ? payload.notes.trim().slice(0, 1000) : undefined,
+  };
+
+  const medusaUrl = (
+    process.env.MEDUSA_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
+    "http://localhost:9000"
+  ).replace(/\/$/, "");
   const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "";
 
   try {
@@ -58,7 +118,7 @@ export async function POST(request: NextRequest) {
         "Content-Type": "application/json",
         ...(publishableKey ? { "x-publishable-api-key": publishableKey } : {}),
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(sanitizedPayload),
       signal: AbortSignal.timeout(10000),
     });
 

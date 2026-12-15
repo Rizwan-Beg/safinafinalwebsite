@@ -1,4 +1,5 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import crypto from "crypto";
 import { LEAD_MODULE } from "../../../modules/lead";
 
 interface QuotePayload {
@@ -60,7 +61,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     return;
   }
 
-  const referenceId = `SQ-${Date.now().toString(36).toUpperCase()}`;
+  const referenceId = `SQ-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
   // Persist quote request in PostgreSQL
   try {

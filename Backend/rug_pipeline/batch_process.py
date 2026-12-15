@@ -11,6 +11,7 @@ Author: Senior Computer Vision & Graphics Engineer
 """
 
 import os
+import re
 import sys
 import glob
 import shutil
@@ -121,7 +122,8 @@ def main():
     tasks_to_run = []
 
     if args.image:
-        rug_id = args.id or os.path.splitext(os.path.basename(args.image))[0]
+        raw_id = args.id or os.path.splitext(os.path.basename(args.image))[0]
+        rug_id = re.sub(r"[^a-zA-Z0-9_-]+", "-", raw_id).strip("-") or "rug-item"
         rug_name = args.name or rug_id.replace("rug-", "").replace("-", " ").title()
         tasks_to_run.append({
             "id": rug_id,

@@ -59,15 +59,17 @@ function getSliderData() {
   return DEFAULT_SLIDER_DATA
 }
 
-function saveSliderData(data: any) {
+function saveSliderData(data: any): boolean {
   try {
     const dir = path.dirname(DATA_FILE)
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true })
     }
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), "utf-8")
+    return true
   } catch (e) {
     console.error("Error saving hero slider config file:", e)
+    return false
   }
 }
 
@@ -77,14 +79,18 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
 }
 
 export const PUT = async (req: MedusaRequest, res: MedusaResponse) => {
-  const body = req.body as any
+  const body = (req.body || {}) as any
   const currentData = getSliderData()
 
   const updatedData = {
     ...currentData,
-    ...body,
+    ...(Array.isArray(body.slides) ? { slides: body.slides } : {}),
+    ...(typeof body.autoPlaySpeed === "number" ? { autoPlaySpeed: Math.max(1000, Math.min(30000, body.autoPlaySpeed)) } : {}),
+    ...(typeof body.enableAutoSlide === "boolean" ? { enableAutoSlide: body.enableAutoSlide } : {}),
   }
 
-  saveSliderData(updatedData)
+  if (!saveSliderData(updatedData)) {
+    return res.status(500).json({ success: false, message: "Failed to save hero slider" })
+  }
   res.json({ heroSlider: updatedData, success: true })
 }

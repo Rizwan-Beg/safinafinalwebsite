@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import VisualizerClient from "./VisualizerClient";
 
 export const metadata: Metadata = {
-  title: "AI Rug Visualizer | Safina Carpets",
+  title: "AI Rug Visualizer",
   description: "Experience our handcrafted luxury rugs in your own room with our interactive WebGL visualizer.",
 };
 

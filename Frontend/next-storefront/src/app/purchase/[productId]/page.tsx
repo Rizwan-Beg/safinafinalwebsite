@@ -17,12 +17,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const product = await getCachedProduct(productId);
     if (!product) {
       return {
-        title: "Product Not Found | Safina Carpets",
+        title: "Product Not Found",
         description: "The requested luxury carpet could not be found.",
       };
     }
 
-    const title = `${product.name} | Safina Carpets`;
+    const title = product.name;
     const description =
       product.description ||
       `Explore ${product.name}, hand-knotted by generational artisans with unmatched craftsmanship. Available at Safina Carpets.`;

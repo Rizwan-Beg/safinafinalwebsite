@@ -80,19 +80,25 @@ def _extract_query_signals(query: str, prefs: Dict[str, Any], room_analysis: Opt
             desired_styles.append(room_analysis["interior_style"])
 
     customer_size = prefs.get("requested_size") or prefs.get("preferred_size")
+    is_room_dim = bool(re.search(r"room\s*(?:is|size|measures?)?\s*\d+(?:\.\d+)?\s*(?:ft|feet|')?\s*(?:by|x|×)\s*\d+", q))
     size_m = re.search(r"(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)", q)
-    if size_m and not any(p in q for p in ("what size", "which size", "best size")):
+    if size_m and not is_room_dim and not any(p in q for p in ("what size", "which size", "best size")):
         customer_size = f"{size_m.group(1)}x{size_m.group(2)} ft"
 
     desired_size = customer_size or (room_analysis or {}).get("recommended_size")
 
     max_budget = prefs.get("budget") if prefs.get("budget") is not None else prefs.get("budget_max_inr")
-    budget_m = re.search(r"(?:under|below|max|within|upto|up to|budget(?:\s+of)?)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*)(k?)", q)
+    budget_m = re.search(
+        r"(?:under|below|max|within|upto|up to|budget(?:\s+of)?)\s*(₹|rs\.?|inr)?\s*(\d[\d,]*)(k?)(?!\s*(?:ft|feet|foot|cm|m|inch|inches|x|×)\b)",
+        q,
+    )
     if budget_m:
-        parsed_budget = int(budget_m.group(1).replace(",", ""))
-        if budget_m.group(2) == "k":
+        has_currency_or_k = bool(budget_m.group(1) or budget_m.group(3))
+        parsed_budget = int(budget_m.group(2).replace(",", ""))
+        if budget_m.group(3) == "k":
             parsed_budget *= 1000
-        max_budget = parsed_budget
+        if has_currency_or_k or parsed_budget >= 500:
+            max_budget = parsed_budget
 
     premium_bias = bool(prefs.get("premium_bias")) or any(
         k in q for k in ("more premium", "luxurious", "luxury", "heirloom", "finest", "silk")

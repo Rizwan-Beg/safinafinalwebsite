@@ -34,11 +34,14 @@ export async function decrementPurchasedInventory(
         inventory_item_id: invItemId,
       })
 
+      let remaining = qty
       for (const lvl of levels || []) {
+        if (remaining <= 0) break
         const currentStock = Number(lvl.stocked_quantity) || 0
-        const decrement = Math.min(currentStock, qty)
+        const decrement = Math.min(currentStock, remaining)
         if (decrement > 0) {
           await inventoryModule.adjustInventory(invItemId, lvl.location_id, -decrement)
+          remaining -= decrement
         }
       }
     }

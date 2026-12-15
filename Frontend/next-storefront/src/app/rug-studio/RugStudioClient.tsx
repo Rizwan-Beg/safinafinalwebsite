@@ -180,7 +180,8 @@ export default function RugStudioClient() {
 
   const searchParams = useSearchParams();
   const queryImageUrl = searchParams.get("imageUrl");
-  const queryRugName = searchParams.get("name") || "Custom Rug";
+  const rawName = searchParams.get("name") || "Custom Rug";
+  const queryRugName = rawName.replace(/[<>]/g, "").trim().slice(0, 120) || "Custom Rug";
 
   // ============================================================
   // PRELOAD RUG IMAGE FROM URL QUERY (?imageUrl=...&name=...)
@@ -244,9 +245,10 @@ export default function RugStudioClient() {
       useRugStudioStore.getState().setProcessing(false);
     };
 
-    img.src = queryImageUrl.startsWith("/")
-      ? queryImageUrl
-      : `/api/rug-studio/image-proxy?url=${encodeURIComponent(queryImageUrl)}`;
+    img.src =
+      queryImageUrl.startsWith("/") && !queryImageUrl.startsWith("//")
+        ? queryImageUrl
+        : `/api/rug-studio/image-proxy?url=${encodeURIComponent(queryImageUrl)}`;
 
     return () => {
       cancelled = true;

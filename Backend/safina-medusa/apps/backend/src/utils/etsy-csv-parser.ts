@@ -26,6 +26,8 @@ export interface ParsedEtsyRug {
   pattern: string;
   colors: string[];
   rooms: string[];
+  alreadyExists?: boolean;
+  matchReason?: string;
 }
 
 /**

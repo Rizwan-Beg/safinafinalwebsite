@@ -1,5 +1,6 @@
 import crypto from "crypto"
 import { Pool } from "pg"
+import { getSharedDbPool } from "./db-pool"
 
 export type SupportState = "ai_active" | "human_requested" | "human_active" | "resolved"
 
@@ -7,18 +8,10 @@ const TELEGRAM_API_BASE = "https://api.telegram.org"
 const TELEGRAM_TIMEOUT_MS = 8000
 const TELEGRAM_MAX_RETRIES = 2
 
-let pool: Pool | null = null
 let schemaInitPromise: Promise<void> | null = null
 
 export function getTelegramDbPool(): Pool {
-  if (!pool) {
-    const conn = process.env.DATABASE_URL
-    if (!conn) {
-      throw new Error("DATABASE_URL is not configured for Telegram integration")
-    }
-    pool = new Pool({ connectionString: conn })
-  }
-  return pool
+  return getSharedDbPool()
 }
 
 export async function ensureTelegramTables(dbPool?: Pool): Promise<void> {

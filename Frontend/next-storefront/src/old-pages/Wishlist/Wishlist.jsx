@@ -47,11 +47,13 @@ const Wishlist = () => {
       }
     }
 
-    await addToCart({
+    const added = await addToCart({
       ...itemToAdd,
       name: getProductTitle(itemToAdd),
     });
-    await removeFromWishlist(id);
+    if (added) {
+      await removeFromWishlist(id);
+    }
   };
 
   return (

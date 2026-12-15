@@ -11,7 +11,7 @@ export async function generateMetadata({
   const publishableKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "";
 
   try {
-    const res = await fetch(`${baseUrl}/store/blogs?id=${id}`, {
+    const res = await fetch(`${baseUrl}/store/blogs?id=${encodeURIComponent(id)}`, {
       headers: { "x-publishable-api-key": publishableKey },
       next: { revalidate: 60 },
     });
@@ -20,7 +20,7 @@ export async function generateMetadata({
       if (data?.blog) {
         const blog = data.blog;
         return {
-          title: `${blog.title} | Safina Carpets Journal`,
+          title: `${blog.title} — Journal`,
           description: blog.excerpt || blog.summary || "Explore heritage, craftsmanship, and timeless rug design in the Safina Journal.",
           openGraph: {
             title: blog.title,
@@ -33,7 +33,7 @@ export async function generateMetadata({
   } catch (_) {}
 
   return {
-    title: "Journal & Stories | Safina Carpets",
+    title: "Journal & Stories",
     description: "Explore heritage, craftsmanship, and timeless rug design in the Safina Carpets Journal.",
   };
 }

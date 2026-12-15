@@ -30,4 +30,7 @@ USER medusa
 EXPOSE 9000
 ENV PORT=9000
 
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+  CMD curl -f http://localhost:9000/health || exit 1
+
 CMD ["sh", "-c", "npx medusa db:migrate && npx medusa start -p 9000"]

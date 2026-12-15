@@ -74,15 +74,17 @@ function getBlogsData() {
   return DEFAULT_BLOGS
 }
 
-function saveBlogsData(data: any) {
+function saveBlogsData(data: any): boolean {
   try {
     const dir = path.dirname(DATA_FILE)
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true })
     }
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), "utf-8")
+    return true
   } catch (e) {
     console.error("Error saving blogs JSON data file:", e)
+    return false
   }
 }
 
@@ -116,16 +118,18 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
 
   const updatedBlogs = [newPost, ...blogs]
-  saveBlogsData({ blogs: updatedBlogs })
+  if (!saveBlogsData({ blogs: updatedBlogs })) {
+    return res.status(500).json({ success: false, message: "Failed to persist blog post" })
+  }
   res.json({ blog: newPost, blogs: updatedBlogs, success: true })
 }
 
 export const PUT = async (req: MedusaRequest, res: MedusaResponse) => {
-  const body = req.body as any
+  const body = (req.body || {}) as any
   const currentData = getBlogsData()
   let blogs = currentData.blogs || []
 
-  if (!body.id) {
+  if (!body.id || typeof body.id !== "string") {
     res.status(400).json({ message: "Blog ID is required" })
     return
   }
@@ -137,14 +141,28 @@ export const PUT = async (req: MedusaRequest, res: MedusaResponse) => {
   }
 
   const index = blogs.findIndex((b: any) => b.id === body.id)
-  if (index !== -1) {
-    blogs[index] = {
-      ...blogs[index],
-      ...body,
-    }
+  if (index === -1) {
+    return res.status(404).json({ message: "Blog post not found" })
   }
 
-  saveBlogsData({ blogs })
+  // Explicit field allowlist (no arbitrary mass assignment)
+  const allowedFields: Record<string, any> = {}
+  for (const key of ["slug", "title", "excerpt", "content", "category", "author", "date", "image"]) {
+    if (typeof body[key] === "string") {
+      allowedFields[key] = body[key]
+    }
+  }
+  if (typeof body.isFeatured === "boolean") allowedFields.isFeatured = body.isFeatured
+  if (typeof body.isPublished === "boolean") allowedFields.isPublished = body.isPublished
+
+  blogs[index] = {
+    ...blogs[index],
+    ...allowedFields,
+  }
+
+  if (!saveBlogsData({ blogs })) {
+    return res.status(500).json({ success: false, message: "Failed to save blog updates" })
+  }
   res.json({ blogs, success: true })
 }
 
@@ -155,7 +173,9 @@ export const DELETE = async (req: MedusaRequest, res: MedusaResponse) => {
 
   if (id) {
     blogs = blogs.filter((b: any) => b.id !== id)
-    saveBlogsData({ blogs })
+    if (!saveBlogsData({ blogs })) {
+      return res.status(500).json({ success: false, message: "Failed to delete blog post" })
+    }
   }
 
   res.json({ blogs, success: true })

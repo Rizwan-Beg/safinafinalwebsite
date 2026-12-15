@@ -171,7 +171,7 @@ export const CartProvider = ({ children }) => {
   const addToCart = async (productToAdd) => {
     if (productToAdd?.isSoldOut) {
       toast.error("This rug is sold out.", toastOptions);
-      return;
+      return false;
     }
 
     if (!user?.id) {
@@ -180,7 +180,7 @@ export const CartProvider = ({ children }) => {
         const redirect = encodeURIComponent(window.location.pathname + window.location.search);
         window.location.href = `/login?redirect=${redirect}`;
       }
-      return;
+      return false;
     }
 
     const toastId = toast.loading("Adding to cart...", toastOptions);
@@ -230,12 +230,14 @@ export const CartProvider = ({ children }) => {
         ...toastOptions,
       });
       setIsCartOpen(true);
+      return true;
     } catch (err) {
       let errorMessage = err?.message || "Failed to add to bag.";
       if (errorMessage.includes("Stock location")) {
         errorMessage = "Item unavailable at current location.";
       }
       toast.error(errorMessage, { id: toastId, duration: 4000, ...toastOptions });
+      return false;
     }
   };
 

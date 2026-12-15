@@ -63,17 +63,36 @@ def set_catalog_service_unavailable(flag: bool) -> None:
             _CACHE_TS = 0.0
 
 
+def _is_allowed_medusa_url(url: str) -> bool:
+    """Allow only configured MEDUSA_BACKEND_URL or local/docker-internal Medusa hosts (prevents SSRF)."""
+    from urllib.parse import urlparse
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return False
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return False
+    allowed_hosts = {"127.0.0.1", "localhost", "medusa"}
+    if MEDUSA_BACKEND_URL:
+        cfg_host = urlparse(MEDUSA_BACKEND_URL).hostname
+        if cfg_host:
+            allowed_hosts.add(cfg_host.lower())
+    return parsed.hostname.lower() in allowed_hosts
+
+
 def configure_runtime_medusa(publishable_key: Optional[str] = None, medusa_url: Optional[str] = None) -> None:
-    """Accept dynamic publishable key / URL forwarded from Medusa /store/chat."""
+    """Accept dynamic publishable key / allowlisted URL forwarded from authenticated Medusa /store/chat."""
     global _RUNTIME_PUB_KEY, _RUNTIME_MEDUSA_URL, _CACHE_TS
     changed = False
     with _LOCK:
         if publishable_key and publishable_key.strip() and publishable_key.strip() != _RUNTIME_PUB_KEY:
             _RUNTIME_PUB_KEY = publishable_key.strip()
             changed = True
-        if medusa_url and medusa_url.strip() and medusa_url.strip().rstrip("/") != _RUNTIME_MEDUSA_URL:
-            _RUNTIME_MEDUSA_URL = medusa_url.strip().rstrip("/")
-            changed = True
+        if medusa_url and medusa_url.strip():
+            cleaned_url = medusa_url.strip().rstrip("/")
+            if _is_allowed_medusa_url(cleaned_url) and cleaned_url != _RUNTIME_MEDUSA_URL:
+                _RUNTIME_MEDUSA_URL = cleaned_url
+                changed = True
         if changed and _CACHE_STATUS != "ok":
             _CACHE_TS = 0.0
 
@@ -447,16 +466,23 @@ def get_catalog_with_status(force_refresh: bool = False) -> tuple[List[Dict[str,
         if not force_refresh and _CACHE_PRODUCTS and (now - _CACHE_TS) < CATALOG_CACHE_TTL_SECONDS:
             return _CACHE_PRODUCTS, _CACHE_EMBEDDINGS, "ok"
 
-        try:
-            products = _fetch_live_medusa_products()
-            embeddings = _compute_embeddings(products)
+    # Perform slow network I/O and embedding computation outside _LOCK
+    try:
+        products = _fetch_live_medusa_products()
+        embeddings = _compute_embeddings(products)
+        with _LOCK:
+            if _FORCE_SERVICE_ERROR:
+                return [], None, "unavailable"
+            if _CATALOG_OVERRIDE is not None:
+                return _CACHE_PRODUCTS, _CACHE_EMBEDDINGS, "ok"
             _CACHE_PRODUCTS = products
             _CACHE_EMBEDDINGS = embeddings
-            _CACHE_TS = now
+            _CACHE_TS = time.time()
             _CACHE_STATUS = "ok"
             _CACHE_ERROR = ""
             return _CACHE_PRODUCTS, _CACHE_EMBEDDINGS, "ok"
-        except Exception as exc:
+    except Exception as exc:
+        with _LOCK:
             _CACHE_ERROR = str(exc)
             print(f"[Chatbot Catalog] Live Medusa fetch failed: {exc}")
             if _CACHE_PRODUCTS:

@@ -17,6 +17,33 @@ const ALLOWED_IMAGE_TYPES = new Set([
 
 const MAX_BYTES = 15 * 1024 * 1024; // 15 MB
 
+async function readStreamWithLimit(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Uint8Array> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error("PAYLOAD_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  }
+
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return combined;
+}
+
 export async function GET(request: NextRequest) {
   const rawUrl = request.nextUrl.searchParams.get("url");
   if (!rawUrl) {
@@ -64,10 +91,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Image exceeds maximum allowed size" }, { status: 413 });
     }
 
-    const buffer = await upstream.arrayBuffer();
-    if (buffer.byteLength > MAX_BYTES) {
-      return NextResponse.json({ error: "Image exceeds maximum allowed size" }, { status: 413 });
+    if (!upstream.body) {
+      return NextResponse.json({ error: "Empty upstream response" }, { status: 502 });
     }
+
+    const bytes = await readStreamWithLimit(upstream.body, MAX_BYTES);
+    const buffer = Buffer.from(bytes);
 
     return new NextResponse(buffer, {
       status: 200,
@@ -77,7 +106,10 @@ export async function GET(request: NextRequest) {
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message === "PAYLOAD_TOO_LARGE") {
+      return NextResponse.json({ error: "Image exceeds maximum allowed size" }, { status: 413 });
+    }
     return NextResponse.json({ error: "Failed to fetch image" }, { status: 502 });
   }
 }

@@ -268,7 +268,7 @@ const CatalogNew = () => {
     const fetchAllProducts = async () => {
       try {
         const { fetchProducts } = await import("../../services/productService");
-        const data = await fetchProducts("reg_01KRQKQ7G3BFCGV3NT7HT91ZJA");
+        const data = await fetchProducts();
         setAllProducts(data);
 
         const counts = {

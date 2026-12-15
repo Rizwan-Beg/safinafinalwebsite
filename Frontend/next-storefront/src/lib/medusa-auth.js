@@ -147,6 +147,30 @@ export async function requestPasswordReset(email) {
   });
 }
 
+export async function updatePasswordWithToken(token, password) {
+  if (!token || !password) {
+    throw new Error("Reset token and new password are required.");
+  }
+  const baseUrl = (process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000").replace(/\/$/, "");
+  const res = await fetch(`${baseUrl}/auth/customer/emailpass/update`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...(process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
+        ? { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY }
+        : {}),
+    },
+    body: JSON.stringify({ password }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.message || "Password reset failed. Your link may have expired.");
+  }
+  return data;
+}
+
 export async function updateCustomer(data) {
   const { customer } = await medusaRequest("/store/customers/me", {
     method: "POST",

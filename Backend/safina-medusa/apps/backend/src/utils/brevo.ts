@@ -1,3 +1,5 @@
+import { escapeHtml, sanitizeSafeHttpUrl } from "./email"
+
 export interface AppointmentEmailData {
   customer_name: string
   email: string
@@ -21,40 +23,47 @@ export async function sendAppointmentConfirmationEmail(
     return false
   }
 
-  const meetUrl = data.meet_url || "https://meet.google.com/saf-carp-cns"
+  const defaultMeetUrl = "https://meet.google.com/saf-carp-cns"
+  const safeMeetUrl = sanitizeSafeHttpUrl(data.meet_url, defaultMeetUrl)
+  const safeName = escapeHtml(data.customer_name || "Valued Customer")
+  const safeDate = escapeHtml(data.date)
+  const safeTime = escapeHtml(data.time)
+  const safePhone = data.phone ? escapeHtml(data.phone) : ""
+  const safeNotes = data.notes ? escapeHtml(data.notes) : ""
+  const safeSenderEmail = escapeHtml(senderEmail)
 
   const htmlContent = `
     <div style="font-family: 'Playfair Display', Georgia, serif; max-width: 600px; margin: 0 auto; border: 1px solid #8b6d4b; padding: 40px; color: #1a1a1a; background-color: #ffffff;">
       <div style="text-align: center; margin-bottom: 24px;">
         <h1 style="color: #8b6d4b; margin: 0; font-size: 28px; text-transform: uppercase; letter-spacing: 4px;">Safina Carpets</h1>
-        <p style="margin: 4px 0 0; font-style: italic; color: #666; font-size: 14px;">Heritage Masterpieces & Bespoke Rug Consultations</p>
+        <p style="margin: 4px 0 0; font-style: italic; color: #666; font-size: 14px;">Heritage Masterpieces &amp; Bespoke Rug Consultations</p>
       </div>
       <hr style="border: 0; border-top: 1px solid #8b6d4b; margin: 24px 0;">
       
       <h2 style="color: #2b2b2b; font-size: 20px; margin-bottom: 16px;">Appointment Confirmed</h2>
       <p style="font-size: 15px; line-height: 1.6; color: #444;">
-        Dear <strong>${data.customer_name}</strong>,
+        Dear <strong>${safeName}</strong>,
       </p>
       <p style="font-size: 15px; line-height: 1.6; color: #444;">
         We are delighted to confirm your private consultation with our master rug curators. Your appointment details are outlined below:
       </p>
       
       <div style="background-color: #fbf9f6; border: 1px solid #e7dfd5; border-radius: 6px; padding: 20px; margin: 24px 0;">
-        <p style="margin: 6px 0; font-size: 15px;"><strong>📅 Date:</strong> ${data.date}</p>
-        <p style="margin: 6px 0; font-size: 15px;"><strong>⏰ Time:</strong> ${data.time}</p>
-        ${data.phone ? `<p style="margin: 6px 0; font-size: 15px;"><strong>📞 Contact:</strong> ${data.phone}</p>` : ""}
-        ${data.notes ? `<p style="margin: 6px 0; font-size: 15px;"><strong>📝 Notes:</strong> ${data.notes}</p>` : ""}
+        <p style="margin: 6px 0; font-size: 15px;"><strong>📅 Date:</strong> ${safeDate}</p>
+        <p style="margin: 6px 0; font-size: 15px;"><strong>⏰ Time:</strong> ${safeTime}</p>
+        ${safePhone ? `<p style="margin: 6px 0; font-size: 15px;"><strong>📞 Contact:</strong> ${safePhone}</p>` : ""}
+        ${safeNotes ? `<p style="margin: 6px 0; font-size: 15px;"><strong>📝 Notes:</strong> ${safeNotes}</p>` : ""}
         <p style="margin: 16px 0 6px 0; font-size: 15px;"><strong>🌐 Video Meeting Link:</strong></p>
         <p style="margin: 0;">
-          <a href="${meetUrl}" target="_blank" style="display: inline-block; background-color: #8b6d4b; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; font-size: 14px;">
+          <a href="${escapeHtml(safeMeetUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #8b6d4b; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; font-size: 14px;">
             Join Video Consultation
           </a>
         </p>
-        <p style="margin: 8px 0 0 0; font-size: 12px; color: #777;">Direct URL: <a href="${meetUrl}" style="color: #8b6d4b;">${meetUrl}</a></p>
+        <p style="margin: 8px 0 0 0; font-size: 12px; color: #777;">Direct URL: <a href="${escapeHtml(safeMeetUrl)}" style="color: #8b6d4b;">${escapeHtml(safeMeetUrl)}</a></p>
       </div>
 
       <p style="font-size: 14px; line-height: 1.6; color: #555;">
-        If you need to reschedule or have any specific questions about our collection ahead of the session, please reply directly to this email or reach us at <a href="mailto:${senderEmail}" style="color: #8b6d4b;">${senderEmail}</a>.
+        If you need to reschedule or have any specific questions about our collection ahead of the session, please reply directly to this email or reach us at <a href="mailto:${safeSenderEmail}" style="color: #8b6d4b;">${safeSenderEmail}</a>.
       </p>
 
       <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #e7dfd5; text-align: center; font-size: 12px; color: #888;">

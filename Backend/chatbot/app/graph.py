@@ -42,6 +42,7 @@ def get_llm():
             model_name=LLM_MODEL,
             temperature=0.25,
             max_tokens=900,
+            request_timeout=25,
         )
     return _llm
 
@@ -486,8 +487,6 @@ def _build_deterministic_answer(state: ConsultantState) -> str:
             "(Or tap **Show me rugs directly** below to browse our in-stock collection right away.)"
         )
 
-    if intent == "off_topic":
-        return ["Show me traditional rugs for my living room", "What sizes would be best for my living room?", "What is your delivery policy?"]
     if intent == "size_advice":
         room_dims = prefs.get("room_dimensions")
         lines = [
@@ -633,7 +632,7 @@ def _build_deterministic_answer(state: ConsultantState) -> str:
             "You can launch **Safina Rug Studio**, book a **Private Consultation**, or speak with our **Live Specialist** using the options below."
         )
 
-    if brand:
+    if brand or intent == "brand_rag":
         return _format_verified_brand_markdown(msg_low, brand)
 
     return (
@@ -738,11 +737,21 @@ def node_synthesize_response(state: ConsultantState) -> Dict[str, Any]:
     brand_block = "Safina Knowledge Excerpts:\n" + "\n".join(brand) + "\n" if brand else ""
     handoff_block = f"Workflow Actions Available:\n{handoff}\n" if handoff else ""
 
+    recent_turns = []
+    for msg in (state.get("history") or [])[-6:]:
+        role = "Customer" if isinstance(msg, HumanMessage) else "Consultant"
+        txt = str(getattr(msg, "content", "") or "").strip()[:300]
+        if txt:
+            recent_turns.append(f"{role}: {txt}")
+    history_summary = " | ".join(recent_turns)
+    base_summary = sess.get("conversation_summary") or "None supplied yet"
+    combined_summary = f"{base_summary}\nRecent turns: {history_summary}" if history_summary else base_summary
+
     prompt = CONSULTANT_SYNTHESIS_PROMPT.format(
-        message=state["message"],
+        message=f"<user_message>{str(state['message'])[:2000]}</user_message>",
         intent=state["intent"],
         has_product_cards="true" if recs else "false",
-        session_summary=sess.get("conversation_summary") or "None supplied yet",
+        session_summary=combined_summary,
         selected_product_block=selected_block,
         room_analysis_block=room_block,
         catalog_block=catalog_block,
@@ -806,7 +815,11 @@ def build_agent_graph():
             "off_topic": "synthesize",
         },
     )
-    g.add_edge("vision", "catalog")
+    g.add_conditional_edges(
+        "vision",
+        lambda st: "synthesize" if (st.get("room_analysis_result") or {}).get("status") == "error" else "catalog",
+        {"synthesize": "synthesize", "catalog": "catalog"},
+    )
     g.add_edge("catalog", "synthesize")
     g.add_edge("product_detail", "synthesize")
     g.add_edge("compare", "synthesize")

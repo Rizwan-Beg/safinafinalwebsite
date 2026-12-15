@@ -12,19 +12,26 @@ const INSECURE_DEFAULTS = new Set([
 const isProd = process.env.NODE_ENV === 'production'
 const jwtSecret = process.env.JWT_SECRET?.trim()
 const cookieSecret = process.env.COOKIE_SECRET?.trim()
+const databaseUrl = process.env.DATABASE_URL?.trim()
 
 if (isProd) {
-  if (!jwtSecret || INSECURE_DEFAULTS.has(jwtSecret)) {
-    throw new Error('JWT_SECRET must be set to a strong random value in production')
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL must be set in production')
   }
-  if (!cookieSecret || INSECURE_DEFAULTS.has(cookieSecret)) {
-    throw new Error('COOKIE_SECRET must be set to a strong random value in production')
+  if (!jwtSecret || INSECURE_DEFAULTS.has(jwtSecret) || jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must be set to a strong random value (min 32 chars) in production')
+  }
+  if (!cookieSecret || INSECURE_DEFAULTS.has(cookieSecret) || cookieSecret.length < 32) {
+    throw new Error('COOKIE_SECRET must be set to a strong random value (min 32 chars) in production')
+  }
+  if (!process.env.STORE_CORS?.trim() || !process.env.ADMIN_CORS?.trim()) {
+    throw new Error('STORE_CORS and ADMIN_CORS must be explicitly set in production')
   }
 }
 
 module.exports = defineConfig({
   projectConfig: {
-    databaseUrl: process.env.DATABASE_URL,
+    databaseUrl,
     ...(process.env.REDIS_URL ? { redisUrl: process.env.REDIS_URL } : {}),
     http: {
       storeCors: process.env.STORE_CORS || 'http://localhost:3000',

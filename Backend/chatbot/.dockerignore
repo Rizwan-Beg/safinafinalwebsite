@@ -2,5 +2,9 @@ venv
 __pycache__
 *.pyc
 .env
+.env.*
+vectordb/
+*.sqlite
+*.sqlite3
 .DS_Store
 *.log

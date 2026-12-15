@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import PageComponent from "../../old-pages/Shop/Shop";
 
 export const metadata: Metadata = {
-  title: "Shop by Category & Size | Safina Carpets",
+  title: "Shop by Category & Size",
   description:
     "Explore Safina Carpets by dimensions, style, and collection. Find runner rugs, living room centerpieces, and oversized heirloom carpets.",
   openGraph: {

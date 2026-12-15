@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 ENV HF_HOME=/app/.cache/huggingface
-RUN python -c "from langchain_huggingface import HuggingFaceEmbeddings; HuggingFaceEmbeddings(model_name='BAAI/bge-small-en-v1.5')" || true
+RUN python -c "from langchain_huggingface import HuggingFaceEmbeddings; HuggingFaceEmbeddings(model_name='BAAI/bge-small-en-v1.5')"
 
 COPY . .
 
@@ -25,4 +25,7 @@ USER appuser
 EXPOSE 8001
 ENV PORT=8001
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=5 \
+  CMD curl -f http://localhost:8001/health || exit 1
+
+CMD ["sh", "-c", "if [ ! -f /app/vectordb/chroma.sqlite3 ] && [ -d /app/data ]; then python -m app.ingest || true; fi && exec uvicorn app.main:app --host 0.0.0.0 --port 8001"]

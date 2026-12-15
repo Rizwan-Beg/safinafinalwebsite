@@ -11,6 +11,20 @@ import type { RemapOptions } from './colorRemapping';
 import { rgbToLab, deltaE76 } from './colorSpace';
 import { type RugDimensionsSpec, formatRugDimensions } from './rugDimensions';
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeHex(hex: unknown, fallback = '#cccccc'): string {
+  const s = String(hex ?? '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+}
+
 /**
  * Render the final recoloured image at FULL original resolution.
  * This applies all accumulated colour mappings to the original image data —
@@ -256,27 +270,29 @@ export function generateColorSpecPDF(
   clusters.forEach((cluster) => {
     const mapping = mappingLookup.get(cluster.id);
     const hasChange = !!mapping;
+    const origHex = sanitizeHex(cluster.originalHex);
+    const targetHex = mapping ? sanitizeHex(mapping.targetHex) : '';
     swatchesHtml += `
       <div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid #eee;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <div style="width:40px;height:40px;border-radius:4px;border:1px solid #ddd;background:${cluster.originalHex};"></div>
+          <div style="width:40px;height:40px;border-radius:4px;border:1px solid #ddd;background:${origHex};"></div>
           <div style="font-size:11px;">
-            <div style="font-weight:500;">${cluster.originalHex.toUpperCase()}</div>
-            <div style="color:#888;">RGB(${cluster.originalRgb.r}, ${cluster.originalRgb.g}, ${cluster.originalRgb.b})</div>
-            <div style="color:#888;">${cluster.percentage.toFixed(1)}%</div>
+            <div style="font-weight:500;">${escapeHtml(origHex.toUpperCase())}</div>
+            <div style="color:#888;">RGB(${Number(cluster.originalRgb.r)}, ${Number(cluster.originalRgb.g)}, ${Number(cluster.originalRgb.b)})</div>
+            <div style="color:#888;">${Number(cluster.percentage).toFixed(1)}%</div>
           </div>
         </div>
         ${hasChange ? `
           <div style="font-size:18px;color:#7A0C13;">→</div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <div style="width:40px;height:40px;border-radius:4px;border:1px solid #ddd;background:${mapping!.targetHex};"></div>
+            <div style="width:40px;height:40px;border-radius:4px;border:1px solid #ddd;background:${targetHex};"></div>
             <div style="font-size:11px;">
               ${mapping!.yarnShade ? `
-                <div style="font-weight:600;">${mapping!.yarnShade.name} <span style="color:#7A0C13;">(${mapping!.yarnShade.code})</span></div>
-                <div style="color:#666;">${mapping!.yarnShade.material} · ${mapping!.targetHex.toUpperCase()}</div>
+                <div style="font-weight:600;">${escapeHtml(mapping!.yarnShade.name)} <span style="color:#7A0C13;">(${escapeHtml(mapping!.yarnShade.code)})</span></div>
+                <div style="color:#666;">${escapeHtml(mapping!.yarnShade.material)} · ${escapeHtml(targetHex.toUpperCase())}</div>
               ` : `
-                <div style="font-weight:500;">${mapping!.targetHex.toUpperCase()}</div>
-                <div style="color:#888;">RGB(${mapping!.targetRgb.r}, ${mapping!.targetRgb.g}, ${mapping!.targetRgb.b})</div>
+                <div style="font-weight:500;">${escapeHtml(targetHex.toUpperCase())}</div>
+                <div style="color:#888;">RGB(${Number(mapping!.targetRgb.r)}, ${Number(mapping!.targetRgb.g)}, ${Number(mapping!.targetRgb.b)})</div>
               `}
             </div>
           </div>
@@ -311,11 +327,17 @@ export function generateColorSpecPDF(
   finalCtx.drawImage(tmpCanvas2, 0, 0, thumbW, thumbH);
   const finalDataUrl = finalCanvas.toDataURL('image/jpeg', 0.85);
 
+  const safeFileName = escapeHtml(fileName);
+  const safeFringeHex = fringeConfig?.targetHex ? sanitizeHex(fringeConfig.targetHex) : '';
+  const safeFringeOption = fringeConfig?.colorOption
+    ? escapeHtml(fringeConfig.colorOption.charAt(0).toUpperCase() + fringeConfig.colorOption.slice(1))
+    : '';
+
   const html = `
     <!DOCTYPE html>
     <html>
     <head>
-      <title>Colour Specification — ${fileName}</title>
+      <title>Colour Specification — ${safeFileName}</title>
       <style>
         @media print { body { margin: 0; } @page { size: A4; margin: 20mm; } }
         body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #222; max-width: 700px; margin: 0 auto; padding: 40px 20px; }
@@ -332,12 +354,12 @@ export function generateColorSpecPDF(
       <h1>Safina Rug Studio</h1>
       <div class="subtitle">Colour Specification Report</div>
       <div style="font-size:12px;color:#666;line-height:1.7;">
-        <strong>File:</strong> ${fileName}<br>
-        ${meta?.variationName ? `<strong>Variation:</strong> ${meta.variationName}<br>` : ''}
-        ${meta?.dimensions ? `<strong>Rug Size:</strong> ${formatRugDimensions(meta.dimensions)}<br>` : ''}
-        ${meta?.materialPreference ? `<strong>Material:</strong> ${meta.materialPreference}<br>` : ''}
-        <strong>Date:</strong> ${dateStr}<br>
-        <strong>Image Resolution:</strong> ${originalImageData.width} × ${originalImageData.height}px<br>
+        <strong>File:</strong> ${safeFileName}<br>
+        ${meta?.variationName ? `<strong>Variation:</strong> ${escapeHtml(meta.variationName)}<br>` : ''}
+        ${meta?.dimensions ? `<strong>Rug Size:</strong> ${escapeHtml(formatRugDimensions(meta.dimensions))}<br>` : ''}
+        ${meta?.materialPreference ? `<strong>Material:</strong> ${escapeHtml(meta.materialPreference)}<br>` : ''}
+        <strong>Date:</strong> ${escapeHtml(dateStr)}<br>
+        <strong>Image Resolution:</strong> ${Number(originalImageData.width)} × ${Number(originalImageData.height)}px<br>
         <strong>Colours Modified:</strong> ${colorMappings.length} of ${clusters.length}
       </div>
       <div class="images">
@@ -352,12 +374,12 @@ export function generateColorSpecPDF(
       </div>
       <h2>Colour Palette</h2>
       ${swatchesHtml}
-      ${fringeConfig?.enabled && fringeConfig.targetHex ? `
+      ${fringeConfig?.enabled && safeFringeHex ? `
         <h2>Fringe Customisation</h2>
         <div style="display:flex;align-items:center;gap:12px;padding:12px 0;">
-          <div style="width:40px;height:40px;border-radius:4px;border:1px solid #ddd;background:${fringeConfig.targetHex};"></div>
+          <div style="width:40px;height:40px;border-radius:4px;border:1px solid #ddd;background:${safeFringeHex};"></div>
           <div style="font-size:11px;">
-            <div style="font-weight:500;">${fringeConfig.colorOption.charAt(0).toUpperCase() + fringeConfig.colorOption.slice(1)} (${fringeConfig.targetHex.toUpperCase()})</div>
+            <div style="font-weight:500;">${safeFringeOption} (${escapeHtml(safeFringeHex.toUpperCase())})</div>
             <div style="color:#888;">Applied to isolated top/bottom fringe threads</div>
           </div>
         </div>

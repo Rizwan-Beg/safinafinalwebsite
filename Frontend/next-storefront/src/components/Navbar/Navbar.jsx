@@ -124,70 +124,6 @@ const Navbar = ({ onCartClick }) => {
 
   const [megaMenuData, setMegaMenuData] = useState(DEFAULT_MEGA_MENU);
 
-  // Dynamically hide any filter options (e.g. Irregular, Oval, Kids Room) that have 0 products in stock/catalog,
-  // and automatically reveal them if matching rugs are added later.
-  useEffect(() => {
-    let active = true;
-    import("../../services/productService")
-      .then(({ fetchProducts }) => fetchProducts())
-      .then((products) => {
-        if (!active || !Array.isArray(products) || products.length === 0) return;
-
-        const norm = (s) =>
-          String(s || "")
-            .toLowerCase()
-            .replace(/[-_]+/g, " ")
-            .replace(/\s+/g, " ")
-            .trim();
-
-        const COLOR_MAP = {
-          gray: ["grey", "gray", "grayish"],
-          grey: ["grey", "gray", "grayish"],
-          maroon: ["maroon", "red", "burgundy"],
-          "ivory / white": ["ivory", "white", "beige", "cream"],
-          "multi color": ["multi", "multicolor"],
-        };
-
-        const hasMatch = (list, getter, isColor = false) =>
-          list.filter((item) => {
-            const q = norm(item.name);
-            const syns = isColor ? COLOR_MAP[q] || [q] : [q];
-            return products.some((p) => {
-              const vals = getter(p).map(norm).filter(Boolean);
-              return vals.some((v) =>
-                syns.some((s) => {
-                  const vCompact = v.replace(/\s+/g, "").replace(/ft$/i, "");
-                  const sCompact = s.replace(/\s+/g, "").replace(/ft$/i, "");
-                  return v === s || vCompact === sCompact || v.includes(s) || s.includes(v);
-                })
-              );
-            });
-          });
-
-        setMegaMenuData((prev) => ({
-          ...prev,
-          rooms: hasMatch(prev.rooms, (p) => p.rooms || []),
-          shapes: hasMatch(prev.shapes, (p) => [p.shape, p.metadata?.shape]),
-          sizes: hasMatch(prev.sizes, (p) => [
-            p.size,
-            ...(p.variants || []).map((v) => v.title),
-          ]),
-          colors: hasMatch(prev.colors, (p) => [...(p.colors || []), p.name], true),
-          patterns: hasMatch(prev.patterns, (p) => [p.pattern, p.metadata?.pattern, p.name]),
-          constructions: hasMatch(prev.constructions, (p) => [
-            p.technique,
-            p.metadata?.technique,
-            p.category,
-          ]),
-          materials: hasMatch(prev.materials, (p) => [p.material, p.metadata?.material]),
-        }));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const handleMouseEnter = (menu) => {
     if (dropdownTimeoutRef.current) {
       clearTimeout(dropdownTimeoutRef.current);
@@ -231,6 +167,7 @@ const Navbar = ({ onCartClick }) => {
   }, []);
 
   useEffect(() => {
+    let active = true;
     const loadMegaMenu = async () => {
       try {
         const [collections, categories, products] = await Promise.all([
@@ -238,42 +175,37 @@ const Navbar = ({ onCartClick }) => {
           fetchProductCategories(),
           fetchProducts()
         ]);
+        if (!active) return;
 
         const sizes = collections.map(c => ({ name: c.title, handle: c.handle }));
 
-        // Keep only actual weaving techniques for the Technique column
         const TECHNIQUE_KEYWORDS = ["knotted", "tufted", "flatweave", "kilim", "dhurrie", "handloom", "machine", "loom"];
         const constructions = categories
           .filter(cat => TECHNIQUE_KEYWORDS.some(kw => cat.name.toLowerCase().includes(kw)))
           .map(c => ({ name: c.name, handle: c.handle }));
 
-        // Extract metadata attributes from all active products
         const colorsSet = new Set();
         const roomsSet = new Set();
         const shapesSet = new Set();
         const materialsSet = new Set();
         const patternsSet = new Set();
 
-        products.forEach(p => {
+        (products || []).forEach(p => {
           if (!p.metadata) return;
-          
           if (p.metadata.material) materialsSet.add(p.metadata.material);
           if (p.metadata.shape) shapesSet.add(p.metadata.shape);
           if (p.metadata.pattern) patternsSet.add(p.metadata.pattern);
-          
           if (p.metadata.colors && Array.isArray(p.metadata.colors)) {
             p.metadata.colors.forEach(c => colorsSet.add(c));
           } else if (p.metadata.color) {
             colorsSet.add(p.metadata.color);
           }
-
           if (p.metadata.rooms && Array.isArray(p.metadata.rooms)) {
             p.metadata.rooms.forEach(r => roomsSet.add(r));
           }
         });
 
         const formatSet = (set) => Array.from(set).map(name => ({ name, handle: name.toLowerCase().replace(/\s+/g, '-') }));
-
         const normalizeSizeKey = (name) =>
           String(name || "")
             .toLowerCase()
@@ -296,7 +228,7 @@ const Navbar = ({ onCartClick }) => {
           return Array.from(map.values());
         };
 
-        setMegaMenuData({
+        const merged = {
           sizes: mergeItems(DEFAULT_MEGA_MENU.sizes, sizes, normalizeSizeKey),
           constructions: mergeItems(DEFAULT_MEGA_MENU.constructions, constructions),
           colors: mergeItems(DEFAULT_MEGA_MENU.colors, formatSet(colorsSet)),
@@ -304,12 +236,65 @@ const Navbar = ({ onCartClick }) => {
           shapes: mergeItems(DEFAULT_MEGA_MENU.shapes, formatSet(shapesSet)),
           materials: mergeItems(DEFAULT_MEGA_MENU.materials, formatSet(materialsSet)),
           patterns: mergeItems(DEFAULT_MEGA_MENU.patterns, formatSet(patternsSet)),
-        });
+        };
+
+        if (Array.isArray(products) && products.length > 0) {
+          const norm = (s) =>
+            String(s || "")
+              .toLowerCase()
+              .replace(/[-_]+/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+
+          const COLOR_MAP = {
+            gray: ["grey", "gray", "grayish"],
+            grey: ["grey", "gray", "grayish"],
+            maroon: ["maroon", "red", "burgundy"],
+            "ivory / white": ["ivory", "white", "beige", "cream"],
+            "multi color": ["multi", "multicolor"],
+          };
+
+          const hasMatch = (list, getter, isColor = false) =>
+            list.filter((item) => {
+              const q = norm(item.name);
+              const syns = isColor ? COLOR_MAP[q] || [q] : [q];
+              return products.some((p) => {
+                const vals = getter(p).map(norm).filter(Boolean);
+                return vals.some((v) =>
+                  syns.some((s) => {
+                    const vCompact = v.replace(/\s+/g, "").replace(/ft$/i, "");
+                    const sCompact = s.replace(/\s+/g, "").replace(/ft$/i, "");
+                    return v === s || vCompact === sCompact || v.includes(s) || s.includes(v);
+                  })
+                );
+              });
+            });
+
+          merged.rooms = hasMatch(merged.rooms, (p) => p.rooms || []);
+          merged.shapes = hasMatch(merged.shapes, (p) => [p.shape, p.metadata?.shape]);
+          merged.sizes = hasMatch(merged.sizes, (p) => [
+            p.size,
+            ...(p.variants || []).map((v) => v.title),
+          ]);
+          merged.colors = hasMatch(merged.colors, (p) => [...(p.colors || []), p.name], true);
+          merged.patterns = hasMatch(merged.patterns, (p) => [p.pattern, p.metadata?.pattern, p.name]);
+          merged.constructions = hasMatch(merged.constructions, (p) => [
+            p.technique,
+            p.metadata?.technique,
+            p.category,
+          ]);
+          merged.materials = hasMatch(merged.materials, (p) => [p.material, p.metadata?.material]);
+        }
+
+        setMegaMenuData(merged);
       } catch (e) {
         console.error("Failed to load mega menu data", e);
       }
     };
     loadMegaMenu();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const [mobilePoliciesOpen, setMobilePoliciesOpen] = useState(false);

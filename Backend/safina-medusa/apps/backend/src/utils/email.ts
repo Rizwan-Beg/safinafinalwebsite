@@ -1,7 +1,8 @@
 export const ADMIN_INBOX_EMAIL =
   process.env.ADMIN_NOTIFY_EMAIL ||
   process.env.QUOTE_RECIPIENT_EMAIL ||
-  "rizwan.beg2004@gmail.com";
+  process.env.BREVO_SENDER_EMAIL ||
+  "info@safinacarpets.com";
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? "")
@@ -10,6 +11,20 @@ export function escapeHtml(value: unknown): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+export function sanitizeSafeHttpUrl(url: unknown, fallback = ""): string {
+  const raw = String(url ?? "").trim();
+  if (!raw) return fallback;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+  } catch {
+    // invalid URL
+  }
+  return fallback;
 }
 
 export interface SendEmailOptions {
@@ -21,7 +36,7 @@ export interface SendEmailOptions {
 
 export async function sendBrevoEmail(opts: SendEmailOptions): Promise<{ sent: boolean; error?: string }> {
   const brevoApiKey = process.env.BREVO_API_KEY;
-  const senderEmail = process.env.BREVO_SENDER_EMAIL || "safinacarpets@yahoo.com";
+  const senderEmail = process.env.BREVO_SENDER_EMAIL || "info@safinacarpets.com";
   const senderName = process.env.BREVO_SENDER_NAME || "Safina Carpets";
 
   if (!brevoApiKey || brevoApiKey === "ENTER_YOUR_KEY_HERE") {

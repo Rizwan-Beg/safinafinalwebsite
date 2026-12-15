@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
-const configuredVisdeckOrigins = (process.env.VISDECK_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3005,http://127.0.0.1:3005")
+const isProd = process.env.NODE_ENV === "production";
+const defaultVisdeckOrigins = isProd
+  ? ""
+  : "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3005,http://127.0.0.1:3005";
+
+const configuredVisdeckOrigins = (process.env.VISDECK_ORIGINS ?? defaultVisdeckOrigins)
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter((origin) => {
@@ -15,6 +20,8 @@ const configuredVisdeckOrigins = (process.env.VISDECK_ORIGINS ?? "http://localho
 const sharedSecurityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+  ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
 
 const medusaUrl = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL;

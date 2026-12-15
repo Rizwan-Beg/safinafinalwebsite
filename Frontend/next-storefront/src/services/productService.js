@@ -1,6 +1,6 @@
 import { medusaClient } from "../lib/medusa";
 
-const DEFAULT_REGION_ID = "reg_01KRQKQ7G3BFCGV3NT7HT91ZJA";
+const DEFAULT_REGION_ID = "";
 
 function resolveOriginalPrice(variants = []) {
   const defaultVariant = variants[0] || {};
@@ -57,7 +57,7 @@ let categoriesCache = null;
 let categoriesInFlight = null;
 
 export const fetchProducts = async (regionId = DEFAULT_REGION_ID) => {
-  const activeRegionId = regionId || DEFAULT_REGION_ID;
+  const activeRegionId = regionId || "default";
   const cached = productsCache.get(activeRegionId);
   if (cached && Date.now() - cached.ts < PRODUCT_CACHE_TTL_MS) {
     return cached.data;
@@ -103,13 +103,14 @@ export const fetchProducts = async (regionId = DEFAULT_REGION_ID) => {
 
 const _fetchProductsRaw = async (regionId = DEFAULT_REGION_ID) => {
   try {
-    const activeRegionId = regionId || DEFAULT_REGION_ID;
+    const activeRegionId = regionId === "default" ? "" : regionId || "";
     let products = null;
 
     if (typeof window !== "undefined") {
       try {
+        const query = activeRegionId ? `?region_id=${encodeURIComponent(activeRegionId)}` : "";
         const apiRes = await fetch(
-          `/api/store/products?region_id=${encodeURIComponent(activeRegionId)}`,
+          `/api/store/products${query}`,
           { signal: AbortSignal.timeout(25000) }
         );
         if (apiRes.ok) {
@@ -124,10 +125,19 @@ const _fetchProductsRaw = async (regionId = DEFAULT_REGION_ID) => {
     }
 
     if (!products) {
+      let resolvedRegion = activeRegionId;
+      if (!resolvedRegion) {
+        try {
+          const regRes = await medusaClient.regions.list();
+          resolvedRegion = regRes?.regions?.[0]?.id || "";
+        } catch {
+          // Ignore region lookup error
+        }
+      }
       const listParams = {
         limit: 500,
         fields: "*variants.calculated_price,*variants.prices,+variants.inventory_quantity,+variants.manage_inventory,+metadata",
-        region_id: activeRegionId,
+        ...(resolvedRegion ? { region_id: resolvedRegion } : {}),
       };
       const res = await medusaClient.products.list(listParams);
       products = res.products;
@@ -208,18 +218,69 @@ const _fetchProductsRaw = async (regionId = DEFAULT_REGION_ID) => {
   }
 };
 
+let resolvedDefaultRegionId = "";
+let regionLookupInFlight = null;
+
+async function resolveDefaultRegionId(baseUrl, pubKey) {
+  if (resolvedDefaultRegionId) return resolvedDefaultRegionId;
+  if (typeof window !== "undefined") {
+    try {
+      const cached = sessionStorage.getItem("medusa_default_region_id");
+      if (cached) {
+        resolvedDefaultRegionId = cached;
+        return cached;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  if (regionLookupInFlight) return regionLookupInFlight;
+
+  regionLookupInFlight = (async () => {
+    try {
+      const res = await fetch(`${baseUrl.replace(/\/$/, "")}/store/regions`, {
+        headers: pubKey ? { "x-publishable-api-key": pubKey } : {},
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const firstId = data?.regions?.[0]?.id;
+        if (typeof firstId === "string" && firstId) {
+          resolvedDefaultRegionId = firstId;
+          if (typeof window !== "undefined") {
+            try {
+              sessionStorage.setItem("medusa_default_region_id", firstId);
+            } catch {
+              // Ignore storage errors
+            }
+          }
+          return firstId;
+        }
+      }
+    } catch {
+      // Fallback to omitting region_id
+    } finally {
+      regionLookupInFlight = null;
+    }
+    return "";
+  })();
+  return regionLookupInFlight;
+}
+
 export const fetchProductById = async (id, regionId = DEFAULT_REGION_ID) => {
   try {
-    const activeRegionId = regionId || DEFAULT_REGION_ID;
     const baseUrl =
       (typeof window === "undefined"
         ? process.env.MEDUSA_BACKEND_URL || process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
         : process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL) || "http://localhost:9000";
     const pubKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "";
+    const activeRegionId = regionId || (await resolveDefaultRegionId(baseUrl, pubKey));
 
+    const regionParam = activeRegionId ? `region_id=${encodeURIComponent(activeRegionId)}&` : "";
     const url = `${baseUrl.replace(/\/$/, "")}/store/products/${encodeURIComponent(
       id
-    )}?region_id=${encodeURIComponent(activeRegionId)}&fields=${encodeURIComponent(
+    )}?${regionParam}fields=${encodeURIComponent(
       "*variants.calculated_price,*variants.prices,+variants.inventory_quantity,+variants.manage_inventory"
     )}`;
 

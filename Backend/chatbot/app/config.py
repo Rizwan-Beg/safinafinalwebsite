@@ -16,6 +16,8 @@ HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8001"))
 
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+APP_ENV = os.getenv("APP_ENV", os.getenv("NODE_ENV", "development")).strip().lower()
+INTERNAL_API_SECRET = os.getenv("INTERNAL_API_SECRET", "").strip()
 
 MEDUSA_BACKEND_URL = os.getenv("MEDUSA_BACKEND_URL", "http://127.0.0.1:9000").strip().rstrip("/")
 MEDUSA_PUBLISHABLE_KEY = os.getenv(

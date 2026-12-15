@@ -18,10 +18,17 @@ import {
   MessageSquare,
 } from "lucide-react";
 
-function formatMoney(amount, currencyCode = "inr") {
-  // Medusa order workflow stores unit prices in minor units (paise = rupees * 100)
+function isLegacyMinorUnitOrder(order) {
+  const meta = order?.metadata || {};
+  return (
+    meta.price_unit !== "inr_major" &&
+    (meta.source === "razorpay_custom_flow" || meta.source === "razorpay_webhook")
+  );
+}
+
+function formatMoney(amount, currencyCode = "inr", isMinorUnit = false) {
   const raw = typeof amount === "number" ? amount : Number(amount) || 0;
-  const value = raw / 100;
+  const value = isMinorUnit ? raw / 100 : raw;
   const code = (currencyCode || "inr").toUpperCase();
   try {
     return new Intl.NumberFormat(code === "USD" ? "en-US" : "en-IN", {
@@ -234,6 +241,14 @@ const MyOrdersPage = () => {
             const itemCount = items.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
             const activeStep = getOrderStepIndex(order.status, order.fulfillment_status);
             const isCancelled = ["canceled", "cancelled"].includes((order.status || "").toLowerCase());
+            const isMinorUnit = isLegacyMinorUnitOrder(order);
+            const gstRupees = Number(order.metadata?.gst_rupees || 0);
+            const paidPaise = Number(order.metadata?.paid_paise || 0);
+            const displayTotal = paidPaise > 0
+              ? Math.round(paidPaise / 100)
+              : isMinorUnit
+              ? Math.round((Number(order.total) || 0) / 100)
+              : Number(order.total) || 0;
 
             return (
               <article key={order.id} className="profile-card p-0 overflow-hidden">
@@ -274,7 +289,7 @@ const MyOrdersPage = () => {
                           Total Paid
                         </p>
                         <p className="font-body text-lg font-medium text-[#7A0C13] tabular-nums">
-                          {formatMoney(order.total, order.currency_code)}
+                          {formatMoney(displayTotal, order.currency_code, false)}
                         </p>
                       </div>
                       <ChevronDown
@@ -365,10 +380,10 @@ const MyOrdersPage = () => {
                               </div>
                               <div className="text-right shrink-0">
                                 <p className="text-sm font-medium text-black tabular-nums">
-                                  {formatMoney(item.unit_price * item.quantity, order.currency_code)}
+                                  {formatMoney(item.unit_price * item.quantity, order.currency_code, isMinorUnit)}
                                 </p>
                                 <p className="text-[10px] text-black/45 tabular-nums">
-                                  {formatMoney(item.unit_price, order.currency_code)} each
+                                  {formatMoney(item.unit_price, order.currency_code, isMinorUnit)} each
                                 </p>
                               </div>
                             </div>
@@ -411,14 +426,22 @@ const MyOrdersPage = () => {
                         <div className="flex justify-between text-xs text-black/65">
                           <span>Subtotal</span>
                           <span className="tabular-nums">
-                            {formatMoney(order.subtotal ?? order.item_subtotal ?? order.total, order.currency_code)}
+                            {formatMoney(order.subtotal ?? order.item_subtotal ?? order.total, order.currency_code, isMinorUnit)}
                           </span>
                         </div>
+                        {gstRupees > 0 && (
+                          <div className="flex justify-between text-xs text-black/65">
+                            <span>GST (5%)</span>
+                            <span className="tabular-nums">
+                              {formatMoney(gstRupees, order.currency_code, false)}
+                            </span>
+                          </div>
+                        )}
                         <div className="flex justify-between text-xs text-black/65">
                           <span>Insured Shipping</span>
                           <span>
                             {Number(order.shipping_total || 0) > 0
-                              ? formatMoney(order.shipping_total, order.currency_code)
+                              ? formatMoney(order.shipping_total, order.currency_code, isMinorUnit)
                               : "Complimentary"}
                           </span>
                         </div>
@@ -426,14 +449,14 @@ const MyOrdersPage = () => {
                           <div className="flex justify-between text-xs text-emerald-700">
                             <span>Discount</span>
                             <span className="tabular-nums">
-                              -{formatMoney(order.discount_total, order.currency_code)}
+                              -{formatMoney(order.discount_total, order.currency_code, isMinorUnit)}
                             </span>
                           </div>
                         )}
                         <div className="flex justify-between text-sm font-medium text-black pt-2 border-t border-black/10">
                           <span>Total Paid</span>
                           <span className="text-[#7A0C13] tabular-nums">
-                            {formatMoney(order.total, order.currency_code)}
+                            {formatMoney(displayTotal, order.currency_code, false)}
                           </span>
                         </div>
                       </div>

@@ -1,5 +1,6 @@
 import { SubscriberArgs, SubscriberConfig } from "@medusajs/framework";
 import { Modules } from "@medusajs/framework/utils";
+import { escapeHtml, sanitizeSafeHttpUrl } from "../utils/email";
 
 export default async function customerCreatedHandler({
   event: { data },
@@ -14,15 +15,13 @@ export default async function customerCreatedHandler({
   const brevoApiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL || "info@safinacarpets.com";
   const senderName = process.env.BREVO_SENDER_NAME || "Safina Carpets";
-  const storefrontUrl = (
-    process.env.STOREFRONT_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
+  const storefrontUrl = sanitizeSafeHttpUrl(
+    process.env.STOREFRONT_URL || process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
     "http://localhost:3000"
   ).replace(/\/$/, "");
-  const safeFirstName = String(customer.first_name || "Valued Customer")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  const safeFirstName = escapeHtml(customer.first_name || "Valued Customer");
+  const recipientName =
+    `${customer.first_name || ""} ${customer.last_name || ""}`.trim() || "Valued Customer";
 
   if (!brevoApiKey || brevoApiKey === "ENTER_YOUR_KEY_HERE") {
     logger.warn("⚠️ Brevo API key not configured. Skipping welcome email.");
@@ -66,7 +65,7 @@ export default async function customerCreatedHandler({
       },
       body: JSON.stringify({
         sender: { name: senderName, email: senderEmail },
-        to: [{ email: customer.email, name: `${customer.first_name} ${customer.last_name}` }],
+        to: [{ email: customer.email, name: recipientName }],
         subject: `Welcome to Safina Carpets - Your Heritage Journey Begins`,
         htmlContent: emailHtml
       })

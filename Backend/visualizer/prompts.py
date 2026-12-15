@@ -21,6 +21,15 @@ Quality:
 - Slight color mapping allowed to match lighting, but preserve the rug's pattern richness.
 """
 
+import re
+
+def _sanitize_prompt_hint(val: str | None, max_len: int = 160) -> str:
+    if not val:
+        return ""
+    cleaned = re.sub(r"[\r\n\x00-\x1f<>`]+", " ", str(val)).strip()
+    return cleaned[:max_len]
+
+
 def build_user_prompt(
     rug_w_ft: float | None,
     rug_l_ft: float | None,
@@ -29,27 +38,22 @@ def build_user_prompt(
 ) -> str:
     """
     Builds the user prompt for rug placement based on parameters.
-    
-    Args:
-        rug_w_ft: Rug width in feet
-        rug_l_ft: Rug length in feet
-        alignment_hint: Optional alignment instructions
-        safety_style: Style guardrails for the AI
-    
-    Returns:
-        Formatted prompt string for the AI model
     """
     parts = []
     
     if rug_w_ft and rug_l_ft:
-        parts.append(f"Rug real-world size: {rug_w_ft:.2f} ft (W) × {rug_l_ft:.2f} ft (L).")
+        safe_w = max(0.5, min(60.0, float(rug_w_ft)))
+        safe_l = max(0.5, min(60.0, float(rug_l_ft)))
+        parts.append(f"Rug real-world size: {safe_w:.2f} ft (W) × {safe_l:.2f} ft (L).")
         parts.append("Scale and perspective must match this size using scene cues.")
     
-    if alignment_hint:
-        parts.append(f"Alignment hint: {alignment_hint}.")
+    safe_align = _sanitize_prompt_hint(alignment_hint)
+    if safe_align:
+        parts.append(f"Alignment hint: {safe_align}.")
     
-    if safety_style:
-        parts.append(f"Style guardrail: {safety_style}.")
+    safe_style = _sanitize_prompt_hint(safety_style)
+    if safe_style:
+        parts.append(f"Style guardrail: {safe_style}.")
     
     parts.append("Output: Return ONLY the final composited room image with the rug placed.")
     
