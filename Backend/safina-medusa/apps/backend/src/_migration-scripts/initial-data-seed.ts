@@ -31,7 +31,7 @@ export default async function initial_data_seed({
   const link = container.resolve(ContainerRegistrationKeys.LINK);
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
   const fulfillmentModuleService = container.resolve(
-    ModuleRegistrationName.FULFILLMENT
+    ModuleRegistrationName.FULFILLMENT,
   );
 
   const countries = ["gb", "de", "dk", "se", "fr", "es", "it"];
@@ -121,7 +121,7 @@ export default async function initial_data_seed({
 
   logger.info("Seeding stock location data...");
   const { result: stockLocationResult } = await createStockLocationsWorkflow(
-    container
+    container,
   ).run({
     input: {
       locations: [
@@ -297,7 +297,7 @@ export default async function initial_data_seed({
   logger.info("Seeding product data...");
 
   const { result: categoryResult } = await createProductCategoriesWorkflow(
-    container
+    container,
   ).run({
     input: {
       product_categories: [
@@ -826,11 +826,15 @@ export default async function initial_data_seed({
     fields: ["id"],
   });
 
+  // Deliberately varied quantities make the inventory dashboard useful on a
+  // fresh install: it includes in-stock, low-stock, and out-of-stock examples.
+  const demoStockLevels = [24, 4, 0, 12, 3, 18, 7, 30];
+
   await createInventoryLevelsWorkflow(container).run({
     input: {
-      inventory_levels: inventoryItems.map((item) => ({
+      inventory_levels: inventoryItems.map((item, index) => ({
         location_id: stockLocation.id,
-        stocked_quantity: 1000000,
+        stocked_quantity: demoStockLevels[index % demoStockLevels.length],
         inventory_item_id: item.id,
       })),
     },

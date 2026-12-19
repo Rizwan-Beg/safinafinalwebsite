@@ -56,3 +56,9 @@ require('./patch-product-create.js');
 
 console.log('Running patch-product-price-column...');
 require('./patch-product-price-column.js');
+
+console.log('Running patch-new-tab-behavior...');
+require('./patch-new-tab-behavior.js');
+
+console.log('Running patch-admin-home...');
+require('./patch-admin-home.js');

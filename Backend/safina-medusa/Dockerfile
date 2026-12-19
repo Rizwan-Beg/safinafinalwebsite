@@ -5,7 +5,7 @@ RUN apk add --no-cache libc6-compat python3 make g++
 
 COPY package.json package-lock.json* turbo.json ./
 COPY apps/backend/package.json ./apps/backend/
-COPY apps/backend/patch-dashboard.js apps/backend/patch-product-create.js apps/backend/patch-product-price-column.js ./apps/backend/
+COPY apps/backend/patch-dashboard.js apps/backend/patch-product-create.js apps/backend/patch-product-price-column.js apps/backend/patch-new-tab-behavior.js apps/backend/patch-admin-home.js ./apps/backend/
 
 RUN npm ci
 
